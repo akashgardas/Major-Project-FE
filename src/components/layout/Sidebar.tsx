@@ -6,7 +6,8 @@ export const Sidebar: React.FC = () => {
   const topNavItems = [
     { name: 'Dashboard', path: '/dashboard', icon: 'grid_view' },
     { name: 'Learning', path: '/learning', icon: 'menu_book' },
-    { name: 'AI Tutor', path: '/learn', icon: 'psychiatry' },
+    // { name: 'AI Tutor', path: '/learn', icon: 'psychiatry' },
+    { name: 'AI Tutor', path: '/tutor', icon: 'psychiatry' },
     { name: 'Quizzes', path: '/quiz', icon: 'quiz' },
     { name: 'Coding Practice', path: '/coding', icon: 'code' },
     { name: 'Documents', path: '/docs', icon: 'folder' },
