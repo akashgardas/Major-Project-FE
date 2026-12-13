@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import {
   Upload,
@@ -33,6 +34,12 @@ import remarkGfm from "remark-gfm";
 
 
 export default function Tutor() {
+  const [params] = useSearchParams();
+  const linkedConversation = params.get("conversation");
+  return <TutorWorkspace key={linkedConversation ?? ""} linkedConversation={linkedConversation} />;
+}
+
+function TutorWorkspace({ linkedConversation }: { linkedConversation: string | null }) {
 
   const [documents, setDocuments] =
     useState<StudyDocument[]>([]);
@@ -50,7 +57,7 @@ export default function Tutor() {
     useState<string | null>(null);
 
   const [question, setQuestion] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(linkedConversation));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -65,27 +72,34 @@ export default function Tutor() {
     }, [messages, loading]);
 
   useEffect(() => {
-    initialize();
-  }, []);
-
-  async function initialize() {
-    try {
-      const [docs, chats] = await Promise.all([
-        getDocuments(),
-        getConversations()
-      ]);
-
-      setDocuments(docs);
-      setConversations(chats);
-
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load tutor."
-      );
+    const controller = new AbortController();
+    async function initialize() {
+      try {
+        const [docs, chats] = await Promise.all([
+          getDocuments(controller.signal),
+          getConversations(controller.signal)
+        ]);
+        if (controller.signal.aborted) return;
+        setDocuments(docs);
+        setConversations(chats);
+        if (linkedConversation) {
+          const chat = chats.find(item => item.id === linkedConversation);
+          if (!chat) throw new Error("This Tutor conversation is unavailable.");
+          const history = await getConversationMessages(chat.id, controller.signal);
+          if (controller.signal.aborted) return;
+          setMessages(history);
+          setActiveConversation(chat.id);
+          setSelectedDocs(chat.document_ids);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Unable to load tutor.");
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
     }
-  }
+    void initialize();
+    return () => controller.abort();
+  }, [linkedConversation]);
 
     async function handleUpload(files: File[]) {
 

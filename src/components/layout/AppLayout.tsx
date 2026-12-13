@@ -1,9 +1,35 @@
 import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../../contexts/authContext';
+import { api } from '../../services/api';
 import { Sidebar } from './Sidebar';
 import { TopNavbar } from './TopNavbar';
 
 export const AppLayout: React.FC = () => {
+  const { status, student } = useAuth();
+  const { pathname, search, hash } = useLocation();
+
+  if (student) return <StudentLayout key={student.id} />;
+  if (status === 'anonymous') {
+    return <Navigate to="/login" replace state={{ from: pathname + search + hash }} />;
+  }
+  return (
+    <main className="grid min-h-screen place-items-center bg-page-bg p-6 text-text-primary">
+      {status === 'loading' ? <p role="status">Loading your student profile…</p> : (
+        <div className="w-full max-w-sm space-y-4 rounded-xl border border-border-subtle bg-surface-card p-6 shadow-sm">
+          <p role="alert">Your student profile couldn’t be loaded.</p>
+          <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+            <button type="button" className="rounded-lg bg-primary-navy px-4 py-2 text-white"
+              onClick={() => void api.restoreSession()}>Try again</button>
+            <Link to="/login" className="text-copper hover:underline">Sign in</Link>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+};
+
+function StudentLayout() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   return (
@@ -24,11 +50,12 @@ export const AppLayout: React.FC = () => {
 
       {/* Mobile Sidebar */}
       <div 
+        inert={!isMobileSidebarOpen}
         className={`fixed inset-y-0 left-0 z-50 transform transition-transform duration-300 ease-in-out md:hidden ${
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <Sidebar onQuizNavigate={() => setIsMobileSidebarOpen(false)} />
+        <Sidebar onNavigate={() => setIsMobileSidebarOpen(false)} />
       </div>
 
       {/* Main Content Area */}
@@ -42,4 +69,4 @@ export const AppLayout: React.FC = () => {
 
     </div>
   );
-};
+}

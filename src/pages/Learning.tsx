@@ -8,18 +8,20 @@ export const Learning: React.FC = () => {
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
         <div>
           <h1 className="text-3xl font-serif-italic font-medium text-text-primary tracking-tight">Learning</h1>
-          <p className="text-text-secondary mt-1.5 text-sm font-medium">Your learning path, organized around what matters next.</p>
+          <p className="text-text-secondary mt-1.5 text-sm font-medium">Sample learning workspace. The progress, activity and suggestions below are examples.</p>
         </div>
         <div className="flex items-center gap-3 w-full md:w-auto">
           <div className="relative flex-1 md:flex-initial">
             <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-text-secondary/70">search</span>
             <input 
               type="text" 
-              placeholder="Search learning..." 
+              aria-label="Sample learning search"
+              disabled
+              placeholder="Search preview"
               className="pl-9 pr-4 py-2 bg-surface-card border border-border-subtle rounded-lg text-sm text-text-primary placeholder:text-text-secondary/60 focus:outline-none focus:border-copper/50 focus:ring-1 focus:ring-copper/50 w-full md:w-64 transition-all shadow-sm" 
             />
           </div>
-          <button className="flex items-center gap-2 px-4 py-2 bg-surface-card border border-border-subtle rounded-lg text-sm font-semibold text-text-primary hover:bg-surface-subtle transition-colors shadow-sm shrink-0">
+          <button type="button" disabled className="flex items-center gap-2 px-4 py-2 bg-surface-card border border-border-subtle rounded-lg text-sm font-semibold text-text-primary shadow-sm shrink-0 opacity-60">
             <span className="material-symbols-outlined text-[18px]">filter_list</span>
             Filter
           </button>
@@ -68,7 +70,7 @@ export const Learning: React.FC = () => {
                       35 min estimated
                     </div>
                   </div>
-                  <button className="flex items-center justify-center gap-2.5 px-6 py-3 bg-primary-navy text-white text-[13px] font-semibold rounded-lg hover:bg-[#314D5E] transition-all group/btn shadow-sm shrink-0 border-none cursor-pointer">
+                  <button type="button" disabled className="flex items-center justify-center gap-2.5 px-6 py-3 bg-primary-navy text-white text-[13px] font-semibold rounded-lg shadow-sm shrink-0 border-none opacity-60">
                     Continue learning
                     <span className="material-symbols-outlined text-[18px] group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
                   </button>
@@ -119,9 +121,9 @@ export const Learning: React.FC = () => {
               <h2 className="text-[10px] uppercase tracking-[0.2em] font-bold text-copper mb-3">What To Do Next</h2>
               <h3 className="text-base font-semibold text-text-primary mb-2 tracking-tight">Practice scaled dot-product attention.</h3>
               <p className="text-sm text-text-secondary mb-5 leading-relaxed max-w-2xl font-medium">
-                Your recent practice shows that matrix-shape reasoning is the area where another short exercise would help.
+                This sample recommends a short exercise on matrix-shape reasoning.
               </p>
-              <button className="inline-flex items-center gap-2 text-sm font-bold text-copper hover:text-copper-hover group/btn transition-colors bg-transparent border-none p-0 cursor-pointer">
+              <button type="button" disabled className="inline-flex items-center gap-2 text-sm font-bold text-copper bg-transparent border-none p-0 opacity-60">
                 Start practice
                 <span className="material-symbols-outlined text-[16px] group-hover/btn:translate-x-1 transition-transform">arrow_forward</span>
               </button>
@@ -186,7 +188,7 @@ export const Learning: React.FC = () => {
           
           {/* 3. LEARNING PATH */}
           <div className="bg-surface-card border border-border-subtle rounded-xl p-7 shadow-sm">
-            <h2 className="text-[10px] uppercase tracking-[0.2em] font-bold text-soft-navy mb-8">Your Learning Path</h2>
+            <h2 className="text-[10px] uppercase tracking-[0.2em] font-bold text-soft-navy mb-8">Sample Learning Path</h2>
             
             <div className="relative ml-2 space-y-7 before:absolute before:inset-0 before:ml-[7px] before:-translate-x-px md:before:w-0.5 before:w-[1px] before:bg-border-subtle before:h-full before:z-0">
               {[

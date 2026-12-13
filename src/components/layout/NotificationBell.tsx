@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { api } from '../../services/api';
 import { dailyQuizApi, hasApiStatus, notificationRefreshEvent } from '../../services/dailyQuizApi';
 import type { DailyQuizNotification } from '../../types/dailyQuiz';
 
@@ -33,12 +32,11 @@ export function NotificationBell() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const locked = useRef(false);
-  const token = api.getToken();
   const key = `${pathname}:${offset}:${version}`;
   const page = remote?.key === key ? remote : undefined;
 
   useEffect(() => {
-    if (!token || expired) return;
+    if (expired) return;
     let current: AbortController | undefined;
     function fetchNotifications() {
       current?.abort();
@@ -67,7 +65,7 @@ export function NotificationBell() {
       window.removeEventListener('focus', fetchNotifications);
       window.removeEventListener(notificationRefreshEvent, fetchNotifications);
     };
-  }, [token, expired, open, offset, key]);
+  }, [expired, open, offset, key]);
 
   useEffect(() => {
     if (!open) return;
@@ -119,7 +117,7 @@ export function NotificationBell() {
     setOpen(!open);
   }
 
-  const count = token && !expired ? unread : 0;
+  const count = expired ? 0 : unread;
   const control = 'rounded-md px-2 py-1 text-sm font-semibold text-copper hover:bg-surface-subtle disabled:opacity-50';
 
   return (
@@ -140,9 +138,9 @@ export function NotificationBell() {
             <button type="button" className={control} disabled={busy || count === 0} onClick={() => void markRead()}>Mark all as read</button>
           </div>
           {actionError && <p role="alert" className="px-4 pt-2 text-sm text-error">{actionError}</p>}
-          {!token || expired ? (
+          {expired ? (
             <p className="p-4 text-sm text-text-secondary">
-              <Link to="/login" className="font-semibold text-copper hover:underline" onClick={() => api.clearAuth()}>Sign in</Link> to view notifications.
+              <Link to="/login" className="font-semibold text-copper hover:underline">Sign in</Link> to view notifications.
             </p>
           ) : !page ? <p className="p-4 text-sm text-text-secondary" role="status">Loading notifications…</p>
             : page.error ? <div className="p-4">

@@ -1,7 +1,7 @@
 import React from 'react';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { NotificationBell } from './NotificationBell';
-import { userProfile } from '../../data/mockData';
+import { AccountMenu } from './AccountMenu';
 
 interface TopNavbarProps {
   onMenuClick: () => void;
@@ -27,7 +27,9 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onMenuClick }) => {
           </span>
           <input
             type="text"
-            placeholder="Search lessons, concepts, notebooks..."
+            aria-label="Global search unavailable"
+            disabled
+            placeholder="Global search unavailable"
             className="w-full pl-10 pr-4 py-2 rounded-lg bg-page-bg border border-input-border focus:border-input-focus focus:ring-1 focus:ring-input-focus text-body-sm font-body-sm text-text-primary placeholder-text-secondary/70 transition-all outline-none"
           />
         </div>
@@ -38,11 +40,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onMenuClick }) => {
 
         <ThemeToggle />
 
-        <div className="hidden sm:flex items-center gap-2 ml-2 pl-4 border-l border-border-subtle cursor-pointer hover:opacity-80 transition-opacity">
-          <div className="w-8 h-8 rounded-full bg-primary-navy text-white flex items-center justify-center font-label-lg font-bold">
-            {userProfile.avatarInitials}
-          </div>
-        </div>
+        <AccountMenu />
       </div>
     </header>
   );
