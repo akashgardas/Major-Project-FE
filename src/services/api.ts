@@ -1,3 +1,11 @@
+import type {
+  Assessment,
+  AssessmentAnswer,
+  AssessmentResult,
+  AssessmentSummary,
+  GenerateAssessmentRequest,
+} from '../types/assessment';
+
 export interface Student {
   id: string;
   name: string;
@@ -16,13 +24,14 @@ export interface MessageResponse {
   message: string;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+const ASSESSMENTS_PATH = '/api/v1/assessments';
 
 class ApiService {
   private baseUrl: string;
 
   constructor() {
-    this.baseUrl = API_BASE_URL.replace(/\/$/, '');
+    this.baseUrl = API_BASE_URL;
   }
 
   public getToken(): string | null {
@@ -52,7 +61,7 @@ class ApiService {
     localStorage.removeItem('student');
   }
 
-  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  public async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -171,6 +180,32 @@ class ApiService {
 
   public getGoogleAuthUrl(): string {
     return `${this.baseUrl}/api/v1/auth/oauth/google`;
+  }
+
+  public generateAssessment(payload: GenerateAssessmentRequest): Promise<Assessment> {
+    return this.request(`${ASSESSMENTS_PATH}/generate`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  public getAssessment(id: string): Promise<Assessment> {
+    return this.request(`${ASSESSMENTS_PATH}/${encodeURIComponent(id)}`);
+  }
+
+  public submitAssessment(id: string, answers: AssessmentAnswer[]): Promise<AssessmentResult> {
+    return this.request(`${ASSESSMENTS_PATH}/${encodeURIComponent(id)}/submit`, {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
+    });
+  }
+
+  public getAssessmentResults(id: string): Promise<AssessmentResult> {
+    return this.request(`${ASSESSMENTS_PATH}/${encodeURIComponent(id)}/results`);
+  }
+
+  public listAssessments(limit: number, offset: number, signal: AbortSignal): Promise<AssessmentSummary[]> {
+    return this.request(`${ASSESSMENTS_PATH}?limit=${limit}&offset=${offset}`, { signal });
   }
 }
 

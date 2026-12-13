@@ -28,7 +28,7 @@ export const AppLayout: React.FC = () => {
           isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <Sidebar />
+        <Sidebar onQuizNavigate={() => setIsMobileSidebarOpen(false)} />
       </div>
 
       {/* Main Content Area */}

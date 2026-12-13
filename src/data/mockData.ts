@@ -109,36 +109,3 @@ export const learningContextData = {
     time: "15 mins",
   },
 };
-
-export const quizData = {
-  title: "Machine Learning Fundamentals",
-  topic: "Feature Engineering",
-  difficulty: "Intermediate",
-  totalQuestions: 10,
-  timeEstimate: "~10 min",
-  
-  question: {
-    number: 4,
-    type: "MULTIPLE CHOICE",
-    text: "Which technique is commonly used to reduce the number of input features while preserving the most important information?",
-    options: [
-      { id: "A", text: "One-Hot Encoding" },
-      { id: "B", text: "Principal Component Analysis", isSelected: true },
-      { id: "C", text: "Label Encoding" },
-      { id: "D", text: "Data Normalization" },
-    ],
-  },
-  
-  progress: {
-    percent: 40,
-    timeRemaining: "07:39",
-    answered: 4,
-    flagged: 1,
-  },
-
-  competency: [
-    { name: "Variance Thresholds", status: "Mastered" },
-    { name: "PCA & Dimensionality", status: "In Progress" },
-    { name: "Mutual Information", status: "Upcoming" },
-  ]
-};

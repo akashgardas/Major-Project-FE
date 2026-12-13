@@ -221,10 +221,14 @@ export const Dashboard: React.FC = () => {
               <span>{dashboardData.recommendedPractice.impact}</span>
             </div>
 
-            <button className="w-full py-2.5 bg-surface-card hover:bg-surface-subtle border border-border-subtle text-text-primary rounded-lg font-label-md font-bold transition-all flex items-center justify-center gap-2 shadow-sm">
+            <Link to="/quiz" className="w-full py-2.5 bg-surface-card hover:bg-surface-subtle border border-border-subtle text-text-primary rounded-lg font-label-md font-bold transition-all flex items-center justify-center gap-2 shadow-sm">
               <span className="material-symbols-outlined text-[18px]">play_circle</span>
-              <span>Start Practice ({dashboardData.recommendedPractice.time})</span>
-            </button>
+              <span>Start AI Assessment</span>
+            </Link>
+            <Link to="/daily-quizzes" className="mt-3 flex items-center justify-center gap-2 text-sm font-semibold text-copper hover:underline">
+              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">event_available</span>
+              <span>Open Daily Quizzes</span>
+            </Link>
           </div>
 
           {/* Quick Stats Grid */}

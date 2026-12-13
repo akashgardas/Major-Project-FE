@@ -1,14 +1,31 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { userProfile } from '../../data/mockData';
+import { api } from '../../services/api';
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{ onQuizNavigate?: () => void }> = ({ onQuizNavigate }) => {
+  const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await api.logout();
+    } catch {
+      // The API client clears the local session even when the server is unavailable.
+    } finally {
+      navigate('/login', { replace: true });
+    }
+  }
+
   const topNavItems = [
     { name: 'Dashboard', path: '/dashboard', icon: 'grid_view' },
     { name: 'Learning', path: '/learning', icon: 'menu_book' },
     // { name: 'AI Tutor', path: '/learn', icon: 'psychiatry' },
     { name: 'AI Tutor', path: '/tutor', icon: 'psychiatry' },
-    { name: 'Quizzes', path: '/quiz', icon: 'quiz' },
+    { name: 'AI Assessment', path: '/quiz', icon: 'quiz' },
+    { name: 'Daily Quizzes', path: '/daily-quizzes', icon: 'event_available' },
     { name: 'Coding Practice', path: '/coding', icon: 'code' },
     { name: 'Documents', path: '/docs', icon: 'folder' },
     { name: 'Progress', path: '/progress', icon: 'trending_up' },
@@ -18,7 +35,6 @@ export const Sidebar: React.FC = () => {
 
   const bottomNavItems = [
     { name: 'Settings', path: '/settings', icon: 'settings' },
-    { name: 'Logout', path: '/logout', icon: 'logout' },
   ];
 
   return (
@@ -39,6 +55,7 @@ export const Sidebar: React.FC = () => {
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={item.path === '/quiz' || item.path === '/daily-quizzes' ? onQuizNavigate : undefined}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg font-label-md text-[13px] font-medium transition-all ${
                   isActive
@@ -83,6 +100,11 @@ export const Sidebar: React.FC = () => {
               <span>{item.name}</span>
             </NavLink>
           ))}
+          <button type="button" onClick={() => void signOut()} disabled={signingOut}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-label-md text-[13px] font-medium text-text-secondary transition-all hover:bg-surface-card hover:text-text-primary disabled:opacity-50 dark:hover:bg-surface-elevated">
+            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">logout</span>
+            <span>{signingOut ? 'Signing out…' : 'Logout'}</span>
+          </button>
         </div>
       </div>
       

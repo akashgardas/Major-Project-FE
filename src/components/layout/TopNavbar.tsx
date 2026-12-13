@@ -1,5 +1,6 @@
 import React from 'react';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { NotificationBell } from './NotificationBell';
 import { userProfile } from '../../data/mockData';
 
 interface TopNavbarProps {
@@ -33,10 +34,7 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onMenuClick }) => {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4 ml-4 shrink-0">
-        <button className="relative p-2 text-text-secondary hover:text-text-primary hover:bg-surface-subtle rounded-lg transition-colors">
-          <span className="material-symbols-outlined text-[20px]">notifications</span>
-          <span className="absolute top-2 right-2 w-2 h-2 bg-error-clr rounded-full border border-surface-card"></span>
-        </button>
+        <NotificationBell />
 
         <ThemeToggle />
 
