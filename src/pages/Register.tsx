@@ -15,7 +15,7 @@ export const Register: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   const [status, setStatus] = useState<
-    'default' | 'loading' | 'success' | 'error' | 'mismatch'
+    'default' | 'loading' | 'error' | 'mismatch'
   >('default');
 
   const [errorMessage, setErrorMessage] = useState('');
@@ -33,16 +33,9 @@ export const Register: React.FC = () => {
     setStatus('loading');
 
     try {
-      await api.register(name, email, password);
-      
-      setStatus('success');
-      
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 1000);
-      
+      await api.register(name.trim(), email.trim(), password);
+      navigate('/dashboard', { replace: true });
     } catch (error) {
-      console.error('Registration error:', error);
       
       setStatus('error');
       
@@ -106,20 +99,6 @@ export const Register: React.FC = () => {
 
           </div>
 
-          {/* Success */}
-          {status === 'success' && (
-            <div className="mb-space-md p-space-sm rounded-lg bg-success-container text-success-text border border-success-text/30 flex items-center gap-space-xs transition-all">
-
-              <span className="material-symbols-outlined text-[20px] shrink-0">
-                check_circle
-              </span>
-
-              <div className="text-body-sm font-body-sm font-medium">
-                Account created successfully. Redirecting to login...
-              </div>
-
-            </div>
-          )}
 
           {/* Error */}
           {status === 'error' && (

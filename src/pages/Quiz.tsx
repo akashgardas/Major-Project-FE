@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AssessmentResults } from '../components/assessment/AssessmentResults';
 import { api } from '../services/api';
 import { assessmentDifficulties, assessmentQuestionCounts, optionLabels } from '../types/assessment';
@@ -24,14 +24,24 @@ function hasStatus(error: unknown, status: number) {
 }
 
 export function Quiz() {
+  const [params, setParams] = useSearchParams();
+  const assessmentId = params.get('assessment');
+  const practiceTopic = params.get('topic')?.slice(0, 300) ?? '';
+  return <QuizPage key={JSON.stringify([assessmentId, practiceTopic])} assessmentId={assessmentId} practiceTopic={practiceTopic}
+    onNewAssessment={assessmentId ? () => setParams({}) : undefined} />;
+}
+
+function QuizPage({ assessmentId, practiceTopic, onNewAssessment }: {
+  assessmentId: string | null; practiceTopic: string; onNewAssessment?: () => void;
+}) {
   const [view, setView] = useState<View>({ kind: 'setup' });
-  const [topic, setTopic] = useState('');
+  const [topic, setTopic] = useState(practiceTopic);
   const [difficulty, setDifficulty] = useState<AssessmentDifficulty>('medium');
   const [questionCount, setQuestionCount] = useState<AssessmentQuestionCount>(5);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [drafts, setDrafts] = useState<Record<string, Answers>>({});
-  const [busy, setBusy] = useState<Action | null>(null);
-  const requestInFlight = useRef(false);
+  const [busy, setBusy] = useState<Action | null>(assessmentId ? 'open' : null);
+  const requestInFlight = useRef(Boolean(assessmentId));
   const [actionError, setActionError] = useState('');
   const [sessionExpired, setSessionExpired] = useState(false);
   const [history, setHistory] = useState<AssessmentSummary[]>([]);
@@ -47,6 +57,23 @@ export function Quiz() {
   const answered = assessment?.questions.filter(item => answers?.[item.id] !== undefined).length ?? 0;
   const unanswered = assessment ? assessment.questions.length - answered : 0;
   const selectedOption = question ? answers?.[question.id] : undefined;
+
+  useEffect(() => {
+    if (!assessmentId) return;
+    const controller = new AbortController();
+    void api.getAssessmentResults(assessmentId, controller.signal).then(result => {
+      if (!controller.signal.aborted) setView({ kind: 'results', result });
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (hasStatus(error, 401)) setSessionExpired(true);
+      else setActionError(hasStatus(error, 404) ? 'This assessment result is unavailable.' : 'Could not load this assessment result.');
+    }).finally(() => {
+      if (controller.signal.aborted) return;
+      requestInFlight.current = false;
+      setBusy(null);
+    });
+    return () => controller.abort();
+  }, [assessmentId]);
 
   useEffect(() => {
     if (sessionExpired) return;
@@ -163,6 +190,10 @@ export function Quiz() {
         </div>
         {view.kind !== 'setup' && !sessionExpired && (
           <button className={secondary} disabled={busy !== null} onClick={() => {
+            if (onNewAssessment) {
+              onNewAssessment();
+              return;
+            }
             setActionError('');
             setView({ kind: 'setup' });
           }}>New Assessment</button>
@@ -172,7 +203,7 @@ export function Quiz() {
       {sessionExpired ? (
         <section className={panel}>
           <p role="alert" className="mb-4 text-text-primary">Your session has expired. Sign in to access your assessments.</p>
-          <Link className={primary} to="/login" onClick={() => api.clearAuth()}>Sign in</Link>
+          <Link className={primary} to="/login">Sign in</Link>
         </section>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">

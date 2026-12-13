@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { api } from '../services/api';
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { state } = useLocation();
+  const destination = typeof state?.from === 'string' && /^\/(?![/\\])/.test(state.from) ? state.from : '/dashboard';
 
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(false);
 
   const [status, setStatus] = useState<
-    'default' | 'loading' | 'success' | 'error'
+    'default' | 'loading' | 'error'
   >('default');
 
   const [errorMessage, setErrorMessage] = useState('');
@@ -33,28 +34,7 @@ export const Login: React.FC = () => {
     setMousePos({ x, y });
   };
 
-  // Handle OAuth callback token or errors from redirect
-  React.useEffect(() => {
-    const token = searchParams.get('token');
-    const oauthError = searchParams.get('oauth_error');
-
-    if (token) {
-      api.setToken(token);
-      setStatus('loading');
-      api.getMe()
-        .then(() => {
-          setStatus('success');
-          setTimeout(() => navigate('/dashboard'), 800);
-        })
-        .catch(() => {
-          setStatus('error');
-          setErrorMessage('Failed to load user profile after OAuth authentication.');
-        });
-    } else if (oauthError) {
-      setStatus('error');
-      setErrorMessage(`OAuth authentication error: ${oauthError.replace(/_/g, ' ')}`);
-    }
-  }, [searchParams, navigate]);
+  const oauthError = searchParams.has('oauth_error') ? 'Google sign-in could not be completed. Please try again.' : '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,16 +42,9 @@ export const Login: React.FC = () => {
     setErrorMessage('');
     
     try {
-      await api.login(email, password);
-      
-      setStatus('success');
-      
-      setTimeout(() => {
-        navigate('/dashboard');
-      }, 1200);
-      
+      await api.login(email.trim(), password);
+      navigate(destination, { replace: true });
     } catch (error) {
-      console.error('Login error:', error);
       setStatus('error');
       if (error instanceof Error) {
         setErrorMessage(error.message);
@@ -274,35 +247,17 @@ export const Login: React.FC = () => {
           </div>
 
           {/* Error message */}
-          {status === 'error' && (
+          {(status === 'error' || (status === 'default' && oauthError)) && (
             <div className="mb-8 p-4 rounded-lg bg-error-container text-error-clr border border-error-clr/30 flex items-start gap-3 transition-all">
               <span className="material-symbols-outlined text-[20px] shrink-0 mt-0.5">error</span>
               <div className="text-sm leading-relaxed">
                 <strong className="font-semibold block mb-0.5">Authentication failed</strong>
-                {errorMessage || 'Invalid email or password. Please verify your credentials.'}
+                {errorMessage || oauthError}
               </div>
             </div>
           )}
 
-          {/* LOGIN SUCCESS TRANSITION */}
-          {status === 'success' ? (
-            <div className="flex flex-col items-center justify-center py-16 space-y-8 animate-in fade-in duration-700 slide-in-from-bottom-4">
-               {/* Minimal trajectory animation */}
-               <div className="flex items-center gap-3 text-copper">
-                 <div className="w-2 h-2 rounded-full bg-copper animate-pulse" style={{ animationDuration: '1.5s' }}></div>
-                 <div className="w-10 h-[1px] bg-copper/30"></div>
-                 <div className="w-2 h-2 rounded-full bg-copper animate-pulse" style={{ animationDelay: '200ms', animationDuration: '1.5s' }}></div>
-                 <div className="w-10 h-[1px] bg-copper/30"></div>
-                 <div className="w-2 h-2 rounded-full bg-copper animate-pulse" style={{ animationDelay: '400ms', animationDuration: '1.5s' }}></div>
-               </div>
-               
-               <div className="text-center space-y-2">
-                 <h3 className="text-xl font-semibold text-text-primary tracking-tight">Preparing your learning space...</h3>
-                 <p className="text-sm text-text-secondary">Synthesizing recent notes and active recalls.</p>
-               </div>
-            </div>
-          ) : (
-            <form className="space-y-6" onSubmit={handleSubmit}>
+          <form className="space-y-6" onSubmit={handleSubmit}>
               {/* Email */}
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-text-primary" htmlFor="emailInput">Email address</label>
@@ -361,21 +316,6 @@ export const Login: React.FC = () => {
                 </div>
               </div>
 
-              {/* Remember me */}
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-3 cursor-pointer select-none group">
-                  <div className="relative flex items-center justify-center">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4.5 h-4.5 rounded border-input-border text-copper focus:ring-copper/20 accent-copper cursor-pointer transition-colors"
-                    />
-                  </div>
-                  <span className="text-sm text-text-secondary group-hover:text-text-primary transition-colors">Keep me signed in on this device</span>
-                </label>
-              </div>
-
               {/* 10. LOGIN BUTTON */}
               <div className="pt-4">
                 <button
@@ -396,10 +336,8 @@ export const Login: React.FC = () => {
                 </button>
               </div>
             </form>
-          )}
 
-          {status !== 'success' && (
-            <div className="animate-in fade-in duration-500">
+          <div className="animate-in fade-in duration-500">
               {/* Divider */}
               <div className="relative my-8 flex items-center justify-center">
                 <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border-subtle"></div></div>
@@ -425,7 +363,6 @@ export const Login: React.FC = () => {
                 </Link>
               </p>
             </div>
-          )}
         </div>
       </main>
     </div>

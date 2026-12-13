@@ -1,7 +1,10 @@
 ﻿import React, { useState } from 'react';
-import { learningContextData, userProfile } from '../data/mockData';
+import { learningContextData } from '../data/mockData';
+import { useAuth } from '../contexts/authContext';
+import { StudentAvatar } from '../components/ui/StudentAvatar';
 
 export const AITutor: React.FC = () => {
+  const { student } = useAuth();
   const [chatInput, setChatInput] = useState('');
   
   return (
@@ -88,13 +91,6 @@ export const AITutor: React.FC = () => {
                 Inquire freely, request step-wise derivations, or review previous diagnostic misconceptions.
               </p>
               
-              <div className="flex items-start gap-2 max-w-3xl mx-auto bg-error-container/40 border border-error-clr/20 rounded-lg p-3 text-error-clr">
-                <span className="material-symbols-outlined text-[18px] shrink-0 mt-0.5">info</span>
-                <p className="font-body-sm text-sm">
-                  Grounding reference: Harika scored 82% on Yesterday's Feature Selection diagnostic probe.
-                </p>
-              </div>
-
               <div className="flex justify-center">
                 <span className="px-4 py-1 bg-surface-subtle border border-border-subtle rounded-full text-text-secondary font-label-sm text-[10px] uppercase tracking-wider font-semibold">
                   Session opened with context: Dimensionality Reduction &amp; Mutual Information
@@ -111,9 +107,7 @@ export const AITutor: React.FC = () => {
                     You GÇó 10:14 AM
                   </div>
                 </div>
-                <div className="w-8 h-8 rounded-full bg-primary-navy text-white flex items-center justify-center font-label-sm font-bold shrink-0 mb-5">
-                  {userProfile.avatarInitials}
-                </div>
+                {student && <StudentAvatar name={student.name} className="mb-5 size-8 text-sm" />}
               </div>
 
               {/* Assistant Message */}

@@ -26,9 +26,9 @@ export const dailyQuizApi = {
   extend: (id: string, duration_days: CreateChallenge['duration_days']) =>
     post<Challenge>(`${challengePath(id)}/extend`, { duration_days }),
   cancel: (id: string) => post<Challenge>(`${challengePath(id)}/cancel`),
-  today: () => api.request<DailyQuiz>(`${base}/today`, { cache: 'no-store' }),
+  today: (signal?: AbortSignal) => api.request<DailyQuiz>(`${base}/today`, { signal, cache: 'no-store' }),
   submit: (id: string, answers: AssessmentAnswer[]) => post<DailyQuizResult>(`${quizPath(id)}/submit`, { answers }),
-  results: (id: string) => api.request<DailyQuizResult>(`${base + quizPath(id)}/results`),
+  results: (id: string, signal?: AbortSignal) => api.request<DailyQuizResult>(`${base + quizPath(id)}/results`, { signal }),
   notifications: (limit: number, offset: number, signal: AbortSignal) =>
     api.request<DailyQuizNotification[]>(`${base}/notifications${page(limit, offset)}`, { signal, cache: 'no-store' }),
   unreadCount: (signal: AbortSignal) =>

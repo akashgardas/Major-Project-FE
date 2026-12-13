@@ -1,36 +1,18 @@
-import React, { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { userProfile } from '../../data/mockData';
+import React from 'react';
+import { Link, NavLink } from 'react-router-dom';
+import { useStudent } from '../../contexts/authContext';
+import { StudentAvatar } from '../ui/StudentAvatar';
 import { api } from '../../services/api';
 
-export const Sidebar: React.FC<{ onQuizNavigate?: () => void }> = ({ onQuizNavigate }) => {
-  const navigate = useNavigate();
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function signOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    try {
-      await api.logout();
-    } catch {
-      // The API client clears the local session even when the server is unavailable.
-    } finally {
-      navigate('/login', { replace: true });
-    }
-  }
+export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) => {
+  const student = useStudent();
 
   const topNavItems = [
     { name: 'Dashboard', path: '/dashboard', icon: 'grid_view' },
     { name: 'Learning', path: '/learning', icon: 'menu_book' },
-    // { name: 'AI Tutor', path: '/learn', icon: 'psychiatry' },
     { name: 'AI Tutor', path: '/tutor', icon: 'psychiatry' },
     { name: 'AI Assessment', path: '/quiz', icon: 'quiz' },
     { name: 'Daily Quizzes', path: '/daily-quizzes', icon: 'event_available' },
-    { name: 'Coding Practice', path: '/coding', icon: 'code' },
-    { name: 'Documents', path: '/docs', icon: 'folder' },
-    { name: 'Progress', path: '/progress', icon: 'trending_up' },
-    { name: 'Recommendations', path: '/recommendations', icon: 'hub' },
-    { name: 'Interview Prep', path: '/interview', icon: 'record_voice_over' },
   ];
 
   const bottomNavItems = [
@@ -55,7 +37,7 @@ export const Sidebar: React.FC<{ onQuizNavigate?: () => void }> = ({ onQuizNavig
             <NavLink
               key={item.path}
               to={item.path}
-              onClick={item.path === '/quiz' || item.path === '/daily-quizzes' ? onQuizNavigate : undefined}
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg font-label-md text-[13px] font-medium transition-all ${
                   isActive
@@ -73,21 +55,22 @@ export const Sidebar: React.FC<{ onQuizNavigate?: () => void }> = ({ onQuizNavig
 
       {/* User & Bottom Nav */}
       <div className="p-space-md mt-6">
-        <div className="flex items-center gap-3 mb-space-sm px-2">
-          <div className="w-9 h-9 rounded-full bg-primary-navy text-white flex items-center justify-center font-label-lg font-bold">
-            {userProfile.avatarInitials}
+        <Link to="/profile" onClick={onNavigate}
+          className="mb-space-sm flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface-card">
+          <StudentAvatar name={student.name} className="size-9 text-sm" />
+          <div className="min-w-0">
+            <div className="truncate font-label-md text-label-md font-bold text-text-primary">{student.name}</div>
+            <div className="truncate text-[11px] text-text-secondary" title={student.email}>{student.email}</div>
           </div>
-          <div>
-            <div className="font-label-md text-label-md text-text-primary font-bold">{userProfile.name}</div>
-            <div className="font-label-sm text-[11px] text-text-secondary uppercase tracking-wider">{userProfile.tier}</div>
-          </div>
-        </div>
+        </Link>
+
         
         <div className="space-y-1">
           {bottomNavItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2 rounded-lg font-label-md text-[13px] font-medium transition-all ${
                   isActive
@@ -100,10 +83,10 @@ export const Sidebar: React.FC<{ onQuizNavigate?: () => void }> = ({ onQuizNavig
               <span>{item.name}</span>
             </NavLink>
           ))}
-          <button type="button" onClick={() => void signOut()} disabled={signingOut}
+          <button type="button" onClick={() => { void api.logout().catch(() => {}); }}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-label-md text-[13px] font-medium text-text-secondary transition-all hover:bg-surface-card hover:text-text-primary disabled:opacity-50 dark:hover:bg-surface-elevated">
             <span aria-hidden="true" className="material-symbols-outlined text-[18px]">logout</span>
-            <span>{signingOut ? 'Signing out…' : 'Logout'}</span>
+            <span>Log out</span>
           </button>
         </div>
       </div>

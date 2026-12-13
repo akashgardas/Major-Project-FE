@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ChallengeSetup } from '../components/dailyQuiz/ChallengeSetup';
 import { ChallengeDashboard } from '../components/dailyQuiz/ChallengeDashboard';
 import { DailyQuizAttempt, DailyQuizReview } from '../components/dailyQuiz/DailyQuizSession';
 import { displayDate } from '../components/dailyQuiz/dates';
 import { panel, primary, secondary } from '../components/dailyQuiz/styles';
-import { api } from '../services/api';
 import { dailyQuizApi, hasApiStatus, notificationRefreshEvent } from '../services/dailyQuizApi';
 import type { AssessmentAnswer } from '../types/assessment';
 import type { Challenge, ChallengeDetail, DailyQuiz, DailyQuizResult } from '../types/dailyQuiz';
@@ -40,26 +39,44 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 }
 
+async function loadQuizReview(id: string, challengeId?: string, signal?: AbortSignal): Promise<Session> {
+  const result = await dailyQuizApi.results(id, signal);
+  if (challengeId && result.challenge_id !== challengeId) throw new Error('This quiz does not belong to the selected challenge.');
+  return { kind: 'review', result };
+}
+
+async function loadTodayQuiz(challengeId: string, signal?: AbortSignal): Promise<Session> {
+  const quiz = await dailyQuizApi.today(signal);
+  if (quiz.challenge_id !== challengeId) throw new Error('The active challenge has changed. Refresh to open it.');
+  return quiz.status === 'submitted' ? loadQuizReview(quiz.id, challengeId, signal) : { kind: 'attempt', quiz };
+}
+
 export default function DailyQuizzes() {
   const { key } = useLocation();
-  return api.getToken() ? <DailyQuizPage key={key} /> : <Navigate replace to="/login" />;
+  return <DailyQuizPage key={key} />;
 }
 
 function DailyQuizPage() {
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('challenge');
+  const linkedQuiz = params.get('quiz');
+  const openToday = params.get('today') === '1';
   const [version, setVersion] = useState(0);
   const requestKey = JSON.stringify([selectedId, version]);
   const [remote, setRemote] = useState<DashboardRequest>();
   const dashboard = remote?.key === requestKey && 'data' in remote ? remote.data : null;
   const loadError = remote?.key === requestKey && 'error' in remote ? remote.error : '';
   const [session, setSession] = useState<Session | null>(null);
-  const [setup, setSetup] = useState(false);
-  const [busy, setBusy] = useState('');
+  const [setup, setSetup] = useState(params.get('new') === '1');
+  const [actionLabel, setActionLabel] = useState('');
+  const [linkedPending, setLinkedPending] = useState(Boolean(linkedQuiz || openToday));
   const [actionError, setActionError] = useState('');
   const [expired, setExpired] = useState(false);
   const locked = useRef(false);
   const challenge = dashboard?.detail;
+  const loadedChallenge = challenge?.id;
+  const activeChallenge = dashboard?.active?.id;
+  const busy = actionLabel || (linkedPending && loadedChallenge ? 'Loading linked quiz…' : '');
 
   useEffect(() => {
     if (expired) return;
@@ -73,6 +90,24 @@ function DailyQuizPage() {
     });
     return () => controller.abort();
   }, [selectedId, requestKey, expired]);
+
+  useEffect(() => {
+    if (!loadedChallenge || !linkedPending || expired) return;
+    const controller = new AbortController();
+    const result = linkedQuiz ? loadQuizReview(linkedQuiz, loadedChallenge, controller.signal)
+      : loadedChallenge === activeChallenge ? loadTodayQuiz(loadedChallenge, controller.signal)
+        : Promise.reject(new Error('This challenge no longer has an available quiz today.'));
+    void result.then(next => {
+      if (!controller.signal.aborted) setSession(next);
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      if (hasApiStatus(error, 401)) setExpired(true);
+      else setActionError(errorText(error));
+    }).finally(() => {
+      if (!controller.signal.aborted) setLinkedPending(false);
+    });
+    return () => controller.abort();
+  }, [activeChallenge, expired, linkedPending, linkedQuiz, loadedChallenge]);
 
   function refresh() {
     setVersion(current => current + 1);
@@ -89,7 +124,7 @@ function DailyQuizPage() {
   async function act(label: string, operation: () => Promise<void>) {
     if (locked.current || expired) return;
     locked.current = true;
-    setBusy(label);
+    setActionLabel(label);
     setActionError('');
     try {
       await operation();
@@ -98,21 +133,19 @@ function DailyQuizPage() {
       else setActionError(errorText(error));
     } finally {
       locked.current = false;
-      setBusy('');
+      setActionLabel('');
     }
   }
 
   function review(id: string) {
-    void act('Loading quiz results…', async () => setSession({ kind: 'review', result: await dailyQuizApi.results(id) }));
+    void act('Loading quiz results…', async () => setSession(await loadQuizReview(id, challenge?.id)));
   }
 
   function attemptToday() {
+    if (!challenge) return;
     void act('Loading today’s quiz…', async () => {
       try {
-        const quiz = await dailyQuizApi.today();
-        setSession(quiz.status === 'submitted'
-          ? { kind: 'review', result: await dailyQuizApi.results(quiz.id) }
-          : { kind: 'attempt', quiz });
+        setSession(await loadTodayQuiz(challenge.id));
       } catch (error) {
         if (hasApiStatus(error, 404) || hasApiStatus(error, 409)) refresh();
         throw error;
@@ -163,7 +196,7 @@ function DailyQuizPage() {
       {expired ? (
         <section className={panel}>
           <p role="alert" className="mb-4">Your session has expired. Sign in to access your daily quizzes.</p>
-          <Link className={primary} to="/login" onClick={() => api.clearAuth()}>Sign in</Link>
+          <Link className={primary} to="/login">Sign in</Link>
         </section>
       ) : (
         <>

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './api';
+import { api } from './api';
 import type {
   StudyDocument,
   Conversation,
@@ -7,50 +7,8 @@ import type {
   TutorChatResponse
 } from "../types/tutor";
 
-const API_URL = `${API_BASE_URL}/api/v1/tutor`;
-
-
-async function request<T>(
-  endpoint: string,
-  options: RequestInit = {}
-): Promise<T> {
-
-  const token = localStorage.getItem("access_token");
-
-  if (!token) {
-    throw new Error("Please log in first.");
-  }
-
-  const headers = new Headers(options.headers);
-
-  headers.set("Authorization", `Bearer ${token}`);
-
-  if (
-    options.body &&
-    !(options.body instanceof FormData)
-  ) {
-    headers.set("Content-Type", "application/json");
-  }
-
-  const response = await fetch(
-    `${API_URL}${endpoint}`,
-    {
-      ...options,
-      headers
-    }
-  );
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-
-    throw new Error(
-      typeof error.detail === "string"
-        ? error.detail
-        : `Request failed (${response.status})`
-    );
-  }
-
-  return response.json();
+function request<T>(endpoint: string, options: RequestInit = {}) {
+  return api.request<T>(`/api/v1/tutor${endpoint}`, options);
 }
 
 
@@ -71,10 +29,10 @@ export function uploadDocuments(
 }
 
 
-export function getDocuments():
+export function getDocuments(signal?: AbortSignal):
   Promise<StudyDocument[]> {
 
-  return request("/documents");
+  return request("/documents", { signal });
 }
 
 
@@ -110,19 +68,20 @@ export function createConversation(
 }
 
 
-export function getConversations():
+export function getConversations(signal?: AbortSignal):
   Promise<Conversation[]> {
 
-  return request("/conversations");
+  return request("/conversations", { signal });
 }
 
 
 export function getConversationMessages(
-  conversationId: string
+  conversationId: string,
+  signal?: AbortSignal
 ): Promise<TutorMessage[]> {
 
   return request(
-    `/conversations/${conversationId}/messages`
+    `/conversations/${encodeURIComponent(conversationId)}/messages`, { signal }
   );
 }
 

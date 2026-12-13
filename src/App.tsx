@@ -1,5 +1,5 @@
 
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
@@ -10,33 +10,42 @@ import { Learning } from './pages/Learning';
 import { Quiz } from './pages/Quiz';
 import { AppLayout } from './components/layout/AppLayout';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { AuthContext } from './contexts/authContext';
+import { Profile } from './pages/Profile';
+import { Settings } from './pages/Settings';
+import { api } from './services/api';
 import Tutor from "./pages/Tutor";
 
 const DailyQuizzes = lazy(() => import('./pages/DailyQuizzes'));
 
 function App() {
+  const session = useSyncExternalStore(api.subscribe, api.getSession);
   return (
     <ThemeProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          
-          <Route element={<AppLayout />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/learning" element={<Learning />} />
-            {/* <Route path="/learn" element={<AITutor />} /> */}
-            <Route path="tutor" element={<Tutor />} />
-            <Route path="/quiz" element={<Quiz />} />
-            <Route path="/daily-quizzes" element={
-              <Suspense fallback={<p role="status" className="p-6 text-text-secondary">Loading Daily Quizzes…</p>}>
-                <DailyQuizzes />
-              </Suspense>
-            } />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <AuthContext.Provider value={session}>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+
+            <Route element={<AppLayout />}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/learning" element={<Learning />} />
+              {/* <Route path="/learn" element={<AITutor />} /> */}
+              <Route path="tutor" element={<Tutor />} />
+              <Route path="/quiz" element={<Quiz />} />
+              <Route path="/daily-quizzes" element={
+                <Suspense fallback={<p role="status" className="p-6 text-text-secondary">Loading Daily Quizzes…</p>}>
+                  <DailyQuizzes />
+                </Suspense>
+              } />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </AuthContext.Provider>
     </ThemeProvider>
   );
 }
