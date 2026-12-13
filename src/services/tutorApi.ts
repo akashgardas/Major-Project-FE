@@ -1,3 +1,4 @@
+import { API_BASE_URL } from './api';
 import type {
   StudyDocument,
   Conversation,
@@ -6,8 +7,7 @@ import type {
   TutorChatResponse
 } from "../types/tutor";
 
-const API_URL =
-  "http://localhost:8000/api/v1/tutor";
+const API_URL = `${API_BASE_URL}/api/v1/tutor`;
 
 
 async function request<T>(

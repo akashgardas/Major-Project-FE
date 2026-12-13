@@ -1,282 +1,331 @@
-import React from 'react';
-import { quizData } from '../data/mockData';
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { AssessmentResults } from '../components/assessment/AssessmentResults';
+import { api } from '../services/api';
+import { assessmentDifficulties, assessmentQuestionCounts, optionLabels } from '../types/assessment';
+import type {
+  Assessment, AssessmentDifficulty, AssessmentQuestionCount, AssessmentResult, AssessmentSummary, OptionIndex,
+} from '../types/assessment';
 
-export const Quiz: React.FC = () => {
+const panel = 'bg-surface-card border border-border-subtle rounded-xl p-5 sm:p-6 shadow-sm';
+const button = 'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 font-label-md font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
+const primary = `${button} bg-primary-navy text-white hover:bg-primary-navy/90`;
+const secondary = `${button} bg-surface-card border border-border-subtle text-text-primary hover:bg-surface-subtle`;
+const field = 'mt-2 block w-full rounded-lg border border-input-border bg-page-bg px-3 py-2.5 text-text-primary focus:border-input-focus focus:outline-none focus:ring-1 focus:ring-input-focus';
+const historyPageSize = 10;
+
+type View = { kind: 'setup' } | { kind: 'questions'; assessment: Assessment } | { kind: 'results'; result: AssessmentResult };
+type Answers = Partial<Record<string, OptionIndex>>;
+type Action = 'generate' | 'submit' | 'open';
+
+function hasStatus(error: unknown, status: number) {
+  return error instanceof Error && 'status' in error && error.status === status;
+}
+
+export function Quiz() {
+  const [view, setView] = useState<View>({ kind: 'setup' });
+  const [topic, setTopic] = useState('');
+  const [difficulty, setDifficulty] = useState<AssessmentDifficulty>('medium');
+  const [questionCount, setQuestionCount] = useState<AssessmentQuestionCount>(5);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [drafts, setDrafts] = useState<Record<string, Answers>>({});
+  const [busy, setBusy] = useState<Action | null>(null);
+  const requestInFlight = useRef(false);
+  const [actionError, setActionError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [history, setHistory] = useState<AssessmentSummary[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState('');
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const contentHeading = useRef<HTMLHeadingElement>(null);
+
+  const assessment = view.kind === 'questions' ? view.assessment : null;
+  const question = assessment?.questions[questionIndex];
+  const answers = assessment ? drafts[assessment.id] : undefined;
+  const answered = assessment?.questions.filter(item => answers?.[item.id] !== undefined).length ?? 0;
+  const unanswered = assessment ? assessment.questions.length - answered : 0;
+  const selectedOption = question ? answers?.[question.id] : undefined;
+
+  useEffect(() => {
+    if (sessionExpired) return;
+    const controller = new AbortController();
+    api.listAssessments(historyPageSize + 1, historyPage * historyPageSize, controller.signal)
+      .then(items => {
+        if (!controller.signal.aborted) setHistory(items);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        if (hasStatus(error, 401)) setSessionExpired(true);
+        else setHistoryError('Could not load assessment history. Please try again.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setHistoryLoading(false);
+      });
+    return () => controller.abort();
+  }, [historyPage, historyVersion, sessionExpired]);
+
+  useEffect(() => {
+    if (view.kind !== 'setup') contentHeading.current?.focus();
+  }, [view, questionIndex]);
+
+  async function runAction(action: Action, operation: () => Promise<void>) {
+    if (requestInFlight.current || sessionExpired) return;
+    requestInFlight.current = true;
+    setBusy(action);
+    setActionError('');
+    try {
+      await operation();
+    } catch (error) {
+      if (hasStatus(error, 401)) setSessionExpired(true);
+      else if (hasStatus(error, 404)) setActionError('This assessment or its results are unavailable.');
+      else if (error instanceof TypeError) setActionError('Could not reach the server. Check your connection and try again.');
+      else setActionError(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
+    } finally {
+      requestInFlight.current = false;
+      setBusy(null);
+    }
+  }
+
+  function loadHistory(page: number) {
+    setHistoryLoading(true);
+    setHistoryError('');
+    setHistoryPage(page);
+    setHistoryVersion(version => version + 1);
+  }
+
+  function showQuestions(nextAssessment: Assessment) {
+    setQuestionIndex(0);
+    setView({ kind: 'questions', assessment: nextAssessment });
+  }
+
+  function generate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!topic.trim()) return;
+    void runAction('generate', async () => {
+      const generated = await api.generateAssessment({ topic: topic.trim(), difficulty, question_count: questionCount });
+      showQuestions(generated);
+      loadHistory(0);
+    });
+  }
+
+  function openHistory(item: AssessmentSummary) {
+    void runAction('open', async () => {
+      if (item.status === 'pending') {
+        const stored = await api.getAssessment(item.id);
+        if (stored.status === 'pending') {
+          showQuestions(stored);
+          return;
+        }
+        loadHistory(0);
+      }
+      setView({ kind: 'results', result: await api.getAssessmentResults(item.id) });
+    });
+  }
+
+  function selectAnswer(option: OptionIndex | undefined) {
+    if (!assessment || !question || requestInFlight.current) return;
+    setDrafts(current => ({
+      ...current,
+      [assessment.id]: { ...current[assessment.id], [question.id]: option },
+    }));
+  }
+
+  function submit() {
+    if (!assessment || requestInFlight.current) return;
+    const submittedAnswers = assessment.questions.flatMap(item => {
+      const option = answers?.[item.id];
+      return option === undefined ? [] : [{ question_id: item.id, selected_option: option }];
+    });
+    if (submittedAnswers.length !== assessment.questions.length) return;
+    if (!window.confirm('Submit this assessment for grading? Your answers will be final.')) return;
+
+    void runAction('submit', async () => {
+      let result: AssessmentResult;
+      try {
+        result = await api.submitAssessment(assessment.id, submittedAnswers);
+      } catch (error) {
+        if (!hasStatus(error, 409)) throw error;
+        result = await api.getAssessmentResults(assessment.id);
+      }
+      setView({ kind: 'results', result });
+      loadHistory(0);
+    });
+  }
+
   return (
-    <div className="max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-8 flex flex-col h-full">
-      
-      {/* Header */}
-      <div className="mb-6 flex flex-col md:flex-row md:items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 font-label-sm text-[11px] uppercase tracking-widest text-text-secondary font-semibold mb-2">
-            <span>ACADEMIC ASSESSMENT</span>
-            <span className="w-1 h-1 rounded-full bg-border-subtle"></span>
-            <span>SESSION #QA-4190</span>
-          </div>
-          <h1 className="font-headline-xl text-3xl sm:text-4xl text-text-primary font-bold tracking-tight">
-            {quizData.title}
-          </h1>
-          <p className="font-body-md text-text-secondary mt-2 max-w-2xl">
-            Test your core conceptual mastery and diagnostic stability across applied dimensional structures.
-          </p>
+    <div className="max-w-[1400px] mx-auto p-4 sm:p-6 lg:p-8">
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-headline-xl text-3xl sm:text-4xl text-text-primary font-bold tracking-tight">AI Assessment</h1>
+          {assessment && !sessionExpired && <p className="mt-2 text-text-secondary wrap-break-word">{assessment.topic} · <span className="capitalize">{assessment.difficulty}</span></p>}
         </div>
-        
-        <div className="flex flex-wrap gap-2">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-card border border-border-subtle rounded-md text-label-sm font-medium text-text-secondary shadow-sm">
-            <span className="material-symbols-outlined text-[16px]">topic</span> {quizData.topic}
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-card border border-border-subtle rounded-md text-label-sm font-medium text-text-secondary shadow-sm">
-            <span className="material-symbols-outlined text-[16px]">show_chart</span> {quizData.difficulty}
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-card border border-border-subtle rounded-md text-label-sm font-medium text-text-secondary shadow-sm">
-            <span className="material-symbols-outlined text-[16px]">format_list_numbered</span> {quizData.totalQuestions} Questions
-          </div>
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-card border border-border-subtle rounded-md text-label-sm font-medium text-text-secondary shadow-sm">
-            <span className="material-symbols-outlined text-[16px]">schedule</span> {quizData.timeEstimate}
-          </div>
-        </div>
-      </div>
+        {view.kind !== 'setup' && !sessionExpired && (
+          <button className={secondary} disabled={busy !== null} onClick={() => {
+            setActionError('');
+            setView({ kind: 'setup' });
+          }}>New Assessment</button>
+        )}
+      </header>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 flex-1">
-        
-        {/* Main Quiz Area */}
-        <div className="xl:col-span-2 space-y-6 flex flex-col">
-          
-          {/* Progress & Tools Header */}
-          <div className="bg-surface-card border border-border-subtle rounded-xl p-4 shadow-sm flex items-center justify-between gap-4 overflow-x-auto hide-scrollbar">
-            <div className="flex flex-col gap-1 min-w-[120px]">
-              <span className="font-label-sm text-[10px] uppercase tracking-widest text-text-secondary font-bold">Assessment Phase</span>
-              <div className="font-headline-sm text-lg text-text-primary">
-                <strong className="font-bold">Question {quizData.question.number}</strong> <span className="text-text-secondary text-base">of {quizData.totalQuestions}</span>
-              </div>
-            </div>
-            
-            <div className="flex-1 min-w-[150px] max-w-xs px-4 border-l border-r border-border-subtle hidden sm:block">
-              <div className="flex justify-between font-label-sm text-[10px] font-bold tracking-wider mb-1.5 text-text-secondary">
-                <span>Overall Progress</span>
-                <span className="text-text-primary">{quizData.progress.percent}%</span>
-              </div>
-              <div className="h-1.5 w-full bg-surface-subtle rounded-full overflow-hidden">
-                <div className="h-full bg-copper" style={{ width: `${quizData.progress.percent}%` }}></div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-surface-subtle border border-border-subtle rounded-md font-label-md font-bold text-text-primary">
-                <span className="material-symbols-outlined text-[18px]">hourglass_top</span> {quizData.progress.timeRemaining}
-              </div>
-              <button className="flex items-center gap-1.5 px-3 py-1.5 text-text-secondary hover:text-text-primary hover:bg-surface-subtle rounded-md transition-colors font-label-md font-medium">
-                <span className="material-symbols-outlined text-[18px]">bookmark_border</span> Review
-              </button>
-            </div>
-          </div>
-
-          {/* Question Box */}
-          <div className="bg-surface-card border-l-[4px] border-l-primary-navy border-y border-r border-border-subtle rounded-xl flex flex-col flex-1 shadow-sm">
-            <div className="p-6 sm:p-8 flex-1">
-              <div className="flex justify-between items-center mb-6">
-                <div className="flex items-center gap-2 font-label-sm text-[11px] uppercase tracking-widest text-text-secondary font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-copper"></span>
-                  <span>Question {quizData.question.number} • {quizData.question.type}</span>
-                </div>
-                <span className="font-label-sm text-[11px] text-text-secondary font-medium">Single response required</span>
-              </div>
-              
-              <h2 className="font-headline-lg text-2xl sm:text-3xl text-text-primary font-bold mb-8 leading-tight">
-                {quizData.question.text}
-              </h2>
-
-              <div className="space-y-4">
-                {quizData.question.options.map((option) => (
-                  <label 
-                    key={option.id} 
-                    className={`flex items-center justify-between p-4 sm:p-5 rounded-xl border-2 cursor-pointer transition-all ${
-                      option.isSelected 
-                        ? 'border-copper bg-copper/5 shadow-sm' 
-                        : 'border-border-subtle bg-surface-card hover:border-input-focus'
-                    }`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className={`w-8 h-8 rounded flex items-center justify-center font-headline-sm font-bold shrink-0 transition-colors ${
-                        option.isSelected ? 'bg-copper text-white' : 'bg-surface-subtle text-text-secondary'
-                      }`}>
-                        {option.id}
-                      </div>
-                      <span className={`font-body-lg ${option.isSelected ? 'text-text-primary font-medium' : 'text-text-primary'}`}>
-                        {option.text}
-                      </span>
-                    </div>
-                    <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                      option.isSelected ? 'border-copper bg-copper text-white' : 'border-border-subtle'
-                    }`}>
-                      {option.isSelected && <span className="material-symbols-outlined text-[14px] font-bold">check</span>}
-                    </div>
+      {sessionExpired ? (
+        <section className={panel}>
+          <p role="alert" className="mb-4 text-text-primary">Your session has expired. Sign in to access your assessments.</p>
+          <Link className={primary} to="/login" onClick={() => api.clearAuth()}>Sign in</Link>
+        </section>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+          <div className="min-w-0 space-y-5 xl:col-span-2">
+            {actionError && <p role="alert" className="rounded-lg border border-error/30 bg-error-container p-3 text-error">{actionError}</p>}
+            {busy && <p role="status" className="text-sm text-text-secondary">
+              {busy === 'generate' ? 'Generating questions…' : busy === 'submit' ? 'Submitting assessment…' : 'Loading assessment…'}
+            </p>}
+            {view.kind === 'setup' && (
+              <form onSubmit={generate} className={`${panel} border-l-4 border-l-primary-navy`}>
+                <h2 className="font-headline-lg text-2xl font-bold mb-5">Configure assessment</h2>
+                <fieldset disabled={busy !== null} className="space-y-5">
+                  <label className="block font-label-md font-semibold">
+                    Educational topic
+                    <input className={field} value={topic} onChange={event => setTopic(event.target.value)}
+                      placeholder="e.g. Photosynthesis" maxLength={300} required />
                   </label>
-                ))}
-              </div>
-            </div>
-
-            {/* Question Footer */}
-            <div className="p-4 sm:px-8 sm:py-5 border-t border-border-subtle bg-page-bg/50 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <button className="text-text-secondary hover:text-text-primary font-label-sm text-[11px] uppercase tracking-wider font-semibold transition-colors flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px]">refresh</span> Clear Selection
-              </button>
-              
-              <div className="flex items-center gap-1 font-label-sm text-[11px] text-text-secondary hidden sm:flex">
-                <span className="material-symbols-outlined text-[16px]">keyboard</span>
-                Select options with numeric keys 1 – 4
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Navigation */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mt-auto">
-            <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar max-w-full">
-              {[1, 2, 3].map(n => (
-                <button key={n} className="w-10 h-10 rounded-lg bg-surface-subtle border border-border-subtle text-success-text flex items-center justify-center shrink-0 hover:bg-border-subtle transition-colors">
-                  <span className="material-symbols-outlined text-[16px]">check</span>
-                </button>
-              ))}
-              <button className="w-10 h-10 rounded-lg bg-primary-navy text-white font-label-md font-bold flex items-center justify-center shrink-0 shadow-sm">
-                4
-              </button>
-              {[5, 6, 7, 8, 9, 10].map(n => (
-                <button key={n} className="w-10 h-10 rounded-lg bg-surface-card border border-border-subtle text-text-secondary hover:text-text-primary hover:bg-surface-subtle font-label-md font-medium flex items-center justify-center shrink-0 transition-colors">
-                  {n}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-3 w-full sm:w-auto shrink-0">
-              <button className="flex-1 sm:flex-none px-4 py-3 bg-surface-card hover:bg-surface-subtle border border-border-subtle text-text-primary rounded-lg font-label-md font-bold transition-all flex items-center justify-center gap-2">
-                <span className="material-symbols-outlined text-[18px]">arrow_back</span> Previous
-              </button>
-              <button className="flex-1 sm:flex-none px-6 py-3 bg-primary-navy hover:bg-[#314D5E] text-white rounded-lg font-label-md font-bold transition-all flex items-center justify-center gap-2 shadow-sm">
-                Next Question <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Context Banner */}
-          <div className="bg-surface-card border-l-[4px] border-l-copper border-y border-r border-border-subtle rounded-xl p-5 sm:p-6 shadow-sm flex gap-4 mt-2">
-            <div className="w-10 h-10 rounded-full bg-surface-subtle border border-border-subtle flex items-center justify-center text-copper shrink-0">
-              <span className="material-symbols-outlined">track_changes</span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <h4 className="font-label-sm text-[11px] uppercase tracking-widest text-text-primary font-bold">Why you're seeing this question</h4>
-                <span className="px-2 py-0.5 bg-surface-subtle border border-border-subtle rounded text-[9px] uppercase tracking-wider font-bold text-text-secondary">Diagnostic Node</span>
-              </div>
-              <p className="font-body-sm text-text-secondary leading-relaxed">
-                Based on your recent module practice, we are evaluating your conceptual retention of <strong className="text-text-primary font-semibold">feature projection and orthogonal decomposition</strong> before advancing you toward high-dimensional manifold optimization.
-              </p>
-            </div>
-          </div>
-          
-        </div>
-
-        {/* Right Sidebar */}
-        <div className="space-y-6">
-          
-          {/* Active Telemetry */}
-          <div className="bg-surface-card border border-border-subtle rounded-xl p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="font-label-sm text-[11px] uppercase tracking-widest text-text-secondary font-bold">Active Telemetry</h3>
-              <span className="px-2 py-0.5 bg-success-container/50 border border-success-text/20 text-success-text rounded text-[10px] uppercase tracking-wider font-bold">Live Session</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 mb-6">
-              <div className="bg-surface-subtle border border-border-subtle rounded-lg p-3">
-                <div className="font-label-sm text-[10px] text-text-secondary uppercase tracking-wider mb-1">Answered</div>
-                <div className="font-headline-sm text-xl text-text-primary font-bold">
-                  {quizData.progress.answered} <span className="text-sm text-text-secondary font-medium">/ {quizData.totalQuestions}</span>
-                </div>
-                <div className="font-label-sm text-[10px] text-success-text mt-1">3 verified</div>
-              </div>
-              <div className="bg-surface-subtle border border-border-subtle rounded-lg p-3">
-                <div className="font-label-sm text-[10px] text-text-secondary uppercase tracking-wider mb-1">Marked Review</div>
-                <div className="font-headline-sm text-xl text-text-primary font-bold flex items-center gap-1.5">
-                  {quizData.progress.flagged} <span className="text-sm text-text-secondary font-medium">flagged</span>
-                </div>
-                <div className="font-label-sm text-[10px] text-text-secondary mt-1">Q3 pending</div>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-8">
-              <div className="flex justify-between font-label-md text-[13px]">
-                <span className="text-text-secondary">Historical Topic Accuracy</span>
-                <span className="text-text-primary font-bold">86%</span>
-              </div>
-              <div className="flex gap-1 h-6">
-                <div className="flex-1 bg-primary-navy/20 rounded-sm"></div>
-                <div className="flex-1 bg-primary-navy/40 rounded-sm"></div>
-                <div className="flex-1 bg-primary-navy/60 rounded-sm"></div>
-                <div className="flex-1 bg-primary-navy/80 rounded-sm"></div>
-                <div className="flex-1 bg-primary-navy rounded-sm"></div>
-              </div>
-              <div className="flex justify-between font-label-sm text-[10px] uppercase tracking-wider text-text-secondary font-bold">
-                <span>Prior Sessions (5)</span>
-                <span>Target: 85%+</span>
-              </div>
-            </div>
-
-            <div className="border-t border-border-subtle pt-6">
-              <h3 className="font-label-sm text-[11px] uppercase tracking-widest text-text-secondary font-bold mb-4">Competency Trajectory</h3>
-              <div className="space-y-2 mb-6">
-                {quizData.competency.map((comp, idx) => (
-                  <div key={idx} className={`flex items-center justify-between p-2.5 rounded-lg border ${
-                    comp.status === 'Mastered' ? 'bg-surface-subtle border-border-subtle' :
-                    comp.status === 'In Progress' ? 'bg-copper/5 border-copper/30' :
-                    'bg-page-bg border-border-subtle opacity-70'
-                  }`}>
-                    <div className="flex items-center gap-2">
-                      <span className={`material-symbols-outlined text-[16px] ${
-                        comp.status === 'Mastered' ? 'text-success-text' :
-                        comp.status === 'In Progress' ? 'text-copper' :
-                        'text-text-secondary'
-                      }`}>
-                        {comp.status === 'Mastered' ? 'check_circle' : comp.status === 'In Progress' ? 'pending' : 'lock'}
-                      </span>
-                      <span className={`font-label-md text-[13px] ${
-                        comp.status === 'In Progress' ? 'text-text-primary font-bold' : 'text-text-secondary'
-                      }`}>{comp.name}</span>
-                    </div>
-                    <span className={`font-label-sm text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded ${
-                      comp.status === 'Mastered' ? 'bg-border-subtle text-text-secondary' :
-                      comp.status === 'In Progress' ? 'bg-copper/20 text-copper' :
-                      'text-text-secondary'
-                    }`}>{comp.status}</span>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="font-label-md font-semibold">
+                      Difficulty
+                      <select className={field} value={difficulty} onChange={event => setDifficulty(event.target.value as AssessmentDifficulty)}>
+                        {assessmentDifficulties.map(level => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
+                      </select>
+                    </label>
+                    <label className="font-label-md font-semibold">
+                      Question count
+                      <select className={field} value={questionCount} onChange={event => setQuestionCount(Number(event.target.value) as AssessmentQuestionCount)}>
+                        {assessmentQuestionCounts.map(count => <option key={count} value={count}>{count}</option>)}
+                      </select>
+                    </label>
                   </div>
-                ))}
-              </div>
-              
-              <button className="w-full py-3 bg-surface-subtle hover:bg-border-subtle text-text-primary border border-border-subtle rounded-lg font-label-md font-bold transition-all flex items-center justify-center gap-2 shadow-sm mb-3">
-                <span className="material-symbols-outlined text-[18px]">fact_check</span>
-                <span>Submit Assessment Early</span>
-              </button>
-              <p className="text-center font-label-sm text-[10px] text-text-secondary">Auto-saves question state upon selection</p>
-            </div>
+                  <button type="submit" className={primary} disabled={!topic.trim()}>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">quiz</span>
+                    Generate Assessment
+                  </button>
+                </fieldset>
+              </form>
+            )}
+
+            {assessment && question && (
+              <>
+                <section className={panel} aria-label="Assessment progress">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-headline-sm text-lg font-bold">Question {questionIndex + 1} of {assessment.questions.length}</p>
+                    <p className="text-sm text-text-secondary">{answered} answered</p>
+                  </div>
+                  <div role="progressbar" aria-label="Questions answered" aria-valuenow={answered} aria-valuemin={0}
+                    aria-valuemax={assessment.questions.length} className="h-1.5 rounded-full bg-surface-subtle overflow-hidden">
+                    <div className="h-full bg-copper" style={{ width: `${100 * answered / assessment.questions.length}%` }} />
+                  </div>
+                </section>
+
+                <section className={`${panel} border-l-4 border-l-primary-navy`}>
+                  <p className="mb-2 font-label-sm text-sm text-text-secondary">{question.subtopic}</p>
+                  <h2 ref={contentHeading} tabIndex={-1} id="assessment-question" className="mb-6 font-headline-lg text-2xl font-bold leading-tight whitespace-pre-wrap wrap-break-word">
+                    {question.question_text}
+                  </h2>
+                  <fieldset aria-labelledby="assessment-question" disabled={busy !== null} className="space-y-3">
+                    {question.options.map((option, index) => (
+                      <label key={index} className={`flex items-center gap-3 rounded-xl border-2 p-4 sm:p-5 cursor-pointer focus-within:ring-2 focus-within:ring-input-focus ${selectedOption === index ? 'border-copper bg-copper/5' : 'border-border-subtle hover:border-input-focus'}`}>
+                        <input className="sr-only" type="radio" name={question.id} checked={selectedOption === index}
+                          onChange={() => selectAnswer(index as OptionIndex)} />
+                        <span aria-hidden="true" className={`grid size-8 shrink-0 place-items-center rounded font-bold ${selectedOption === index ? 'bg-copper text-page-bg' : 'bg-surface-subtle text-text-secondary'}`}>
+                          {optionLabels[index]}
+                        </span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap wrap-break-word">{option}</span>
+                        {selectedOption === index && <span aria-hidden="true" className="material-symbols-outlined text-copper">check_circle</span>}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <button disabled={busy !== null || selectedOption === undefined} onClick={() => selectAnswer(undefined)}
+                    className="mt-5 font-label-md text-sm text-text-secondary hover:text-text-primary disabled:opacity-50">
+                    Clear selection
+                  </button>
+                </section>
+
+                <nav aria-label="Question navigation" className="flex flex-wrap justify-between gap-3">
+                  <button className={secondary} disabled={busy !== null || questionIndex === 0} onClick={() => setQuestionIndex(questionIndex - 1)}>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">arrow_back</span> Previous
+                  </button>
+                  <button className={primary} disabled={busy !== null || questionIndex + 1 === assessment.questions.length}
+                    onClick={() => setQuestionIndex(questionIndex + 1)}>
+                    Next Question <span aria-hidden="true" className="material-symbols-outlined text-[18px]">arrow_forward</span>
+                  </button>
+                </nav>
+              </>
+            )}
+            {view.kind === 'results' && <AssessmentResults result={view.result} headingRef={contentHeading} />}
           </div>
 
-          {/* Scholar Support */}
-          <div className="bg-surface-card border border-border-subtle rounded-xl p-5 shadow-sm">
-            <div className="flex items-start gap-3 mb-4">
-              <div className="w-8 h-8 rounded-full bg-surface-subtle border border-border-subtle flex items-center justify-center text-text-primary shrink-0">
-                <span className="material-symbols-outlined text-[16px]">school</span>
-              </div>
-              <div>
-                <h4 className="font-label-md font-bold text-text-primary leading-tight mb-1">Need conceptual clarification?</h4>
-                <p className="font-body-sm text-[11px] text-text-secondary">The AI Tutor can pause timer for safe review.</p>
-              </div>
-            </div>
-            <button className="w-full py-2 bg-page-bg hover:bg-surface-subtle border border-border-subtle text-text-primary rounded-lg font-label-md text-[13px] font-medium transition-colors flex items-center justify-between px-3">
-              <span>Request Hint (-2 pts)</span>
-              <span className="material-symbols-outlined text-[16px] text-text-secondary">help_outline</span>
-            </button>
-          </div>
-          
+          <aside className="min-w-0 space-y-5">
+            {assessment && (
+              <section className={panel}>
+                <h2 className="mb-3 font-headline-sm text-lg font-bold">Question overview</h2>
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {assessment.questions.map((item, index) => {
+                    const isAnswered = answers?.[item.id] !== undefined;
+                    return (
+                      <button key={item.id} onClick={() => setQuestionIndex(index)} disabled={busy !== null}
+                        aria-current={questionIndex === index ? 'step' : undefined}
+                        aria-label={`Question ${index + 1}, ${isAnswered ? 'answered' : 'unanswered'}`}
+                        className={`relative size-10 rounded-lg border font-label-md font-bold disabled:opacity-50 ${questionIndex === index ? 'border-primary-navy bg-primary-navy text-white' : 'border-border-subtle hover:bg-surface-subtle'}`}>
+                        {index + 1}
+                        {isAnswered && <span aria-hidden="true" className="absolute top-1 right-1 size-1.5 rounded-full bg-copper" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {unanswered > 0 && <p className="mb-3 text-sm text-text-secondary">{unanswered} unanswered. Answer every question to submit.</p>}
+                <button className={`${primary} w-full`} disabled={busy !== null || unanswered > 0} onClick={submit}>
+                  Submit Assessment
+                </button>
+              </section>
+            )}
+            <section className={panel} aria-busy={historyLoading}>
+              <h2 className="mb-3 font-headline-sm text-lg font-bold">Assessment history</h2>
+              {historyLoading ? <p role="status" className="text-sm text-text-secondary">Loading history…</p> : historyError ? (
+                <div>
+                  <p role="alert" className="mb-3 text-sm text-error">{historyError}</p>
+                  <button className={secondary} onClick={() => loadHistory(historyPage)}>Retry</button>
+                </div>
+              ) : history.length === 0 ? (
+                <p className="text-sm text-text-secondary">{historyPage === 0 ? 'Your assessments will appear here.' : 'No assessments on this page.'}</p>
+              ) : (
+                <ul className="divide-y divide-border-subtle">
+                  {history.slice(0, historyPageSize).map(item => (
+                    <li key={item.id} className="py-3">
+                      <p className="font-semibold wrap-break-word">{item.topic}</p>
+                      <p className="mt-1 text-sm text-text-secondary">
+                        <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString()}</time>
+                        {' · '}<span className="capitalize">{item.difficulty}</span>
+                        {' · '}{item.question_count} questions
+                        {' · '}{item.status === 'submitted' ? `${item.accuracy}%` : 'In progress'}
+                      </p>
+                      <button className="mt-2 text-sm font-semibold text-copper hover:text-copper-hover disabled:opacity-50"
+                        disabled={busy !== null} aria-label={`${item.status === 'submitted' ? 'View results for' : 'Continue'} ${item.topic}`}
+                        onClick={() => openHistory(item)}>
+                        {item.status === 'submitted' ? 'View results' : 'Continue assessment'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!historyLoading && !historyError && (historyPage > 0 || history.length > historyPageSize) && (
+                <nav aria-label="History pages" className="mt-3 flex flex-wrap gap-2">
+                  <button className={secondary} disabled={historyPage === 0} onClick={() => loadHistory(historyPage - 1)}>Newer</button>
+                  <button className={secondary} disabled={history.length <= historyPageSize} onClick={() => loadHistory(historyPage + 1)}>Older</button>
+                </nav>
+              )}
+            </section>
+          </aside>
         </div>
-      </div>
+      )}
     </div>
   );
-};
+}

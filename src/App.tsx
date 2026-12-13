@@ -1,4 +1,5 @@
 
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
@@ -11,6 +12,7 @@ import { AppLayout } from './components/layout/AppLayout';
 import { ThemeProvider } from './contexts/ThemeContext';
 import Tutor from "./pages/Tutor";
 
+const DailyQuizzes = lazy(() => import('./pages/DailyQuizzes'));
 
 function App() {
   return (
@@ -27,6 +29,11 @@ function App() {
             {/* <Route path="/learn" element={<AITutor />} /> */}
             <Route path="tutor" element={<Tutor />} />
             <Route path="/quiz" element={<Quiz />} />
+            <Route path="/daily-quizzes" element={
+              <Suspense fallback={<p role="status" className="p-6 text-text-secondary">Loading Daily Quizzes…</p>}>
+                <DailyQuizzes />
+              </Suspense>
+            } />
           </Route>
         </Routes>
       </BrowserRouter>
