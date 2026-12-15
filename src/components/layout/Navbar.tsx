@@ -27,9 +27,6 @@ export const Navbar: React.FC = () => {
         {/* Center Desktop Navigation */}
         <nav className="hidden md:flex items-center gap-8 text-[14.5px] font-medium text-text-secondary" aria-label="Main Navigation">
           <a href="#features" className="hover:text-text-primary transition-colors py-1.5 focus:outline-none">Features</a>
-          <a href="#how-it-works" className="hover:text-text-primary transition-colors py-1.5 focus:outline-none">How It Works</a>
-          <a href="#learning-paths" className="hover:text-text-primary transition-colors py-1.5 focus:outline-none">Learning Paths</a>
-          <a href="#adaptive-engine" className="hover:text-text-primary transition-colors py-1.5 focus:outline-none">Adaptive Engine</a>
         </nav>
 
         {/* Right Action Items & Theme Toggle */}
@@ -62,8 +59,6 @@ export const Navbar: React.FC = () => {
       {isMobileMenuOpen && (
         <div className="md:hidden border-b px-4 py-4 space-y-3 transition-colors bg-surface-card border-border-subtle">
           <a href="#features" className="block text-sm font-medium py-1.5 text-text-primary" onClick={() => setIsMobileMenuOpen(false)}>Features</a>
-          <a href="#how-it-works" className="block text-sm font-medium py-1.5 text-text-primary" onClick={() => setIsMobileMenuOpen(false)}>How It Works</a>
-          <a href="#learning-paths" className="block text-sm font-medium py-1.5 text-text-primary" onClick={() => setIsMobileMenuOpen(false)}>Learning Paths</a>
           <div className="pt-3 border-t flex flex-col gap-2 border-border-subtle">
             <Link to="/login" className="text-sm font-medium py-2 text-center rounded-lg border border-border-subtle text-text-primary" onClick={() => setIsMobileMenuOpen(false)}>Log In</Link>
             <Link to="/register" className="text-sm font-semibold py-2 text-center rounded-lg text-white bg-copper" onClick={() => setIsMobileMenuOpen(false)}>Get Started</Link>

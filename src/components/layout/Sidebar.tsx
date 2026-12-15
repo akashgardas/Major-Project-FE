@@ -9,7 +9,7 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
 
   const topNavItems = [
     { name: 'Dashboard', path: '/dashboard', icon: 'grid_view' },
-    { name: 'Learning', path: '/learning', icon: 'menu_book' },
+    { name: 'Learning Planner', path: '/learning', icon: 'menu_book' },
     { name: 'AI Tutor', path: '/tutor', icon: 'psychiatry' },
     { name: 'AI Assessment', path: '/quiz', icon: 'quiz' },
     { name: 'Daily Quizzes', path: '/daily-quizzes', icon: 'event_available' },

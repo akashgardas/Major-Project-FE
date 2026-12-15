@@ -48,9 +48,11 @@ function cleanupDirectory(directory, root, prefix) {
 
 async function stop(child) {
   if (child?.exitCode !== null || child.signalCode) return;
-  const done = once(child, 'exit');
+  const done = once(child, 'exit', { signal: AbortSignal.timeout(5000) });
   child.kill();
-  await done;
+  await done.catch(error => {
+    if (error.name !== 'AbortError') throw error;
+  });
 }
 
 async function connectBrowser(browserDir) {
@@ -58,12 +60,16 @@ async function connectBrowser(browserDir) {
   const port = await until('Chromium debugging port', () =>
     existsSync(portFile) && readFileSync(portFile, 'utf8').split('\n')[0],
   );
-  const response = await fetch(`http://${host}:${port}/json/new?about:blank`, { method: 'PUT' });
+  const response = await fetch(`http://${host}:${port}/json/new?about:blank`, { method: 'PUT', signal: AbortSignal.timeout(10000) });
   const target = await response.json();
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolveOpen, reject) => {
-    socket.addEventListener('open', resolveOpen, { once: true });
-    socket.addEventListener('error', reject, { once: true });
+    const openingTimeout = setTimeout(() => {
+      socket.close();
+      reject(new Error('Timed out connecting to Chromium DevTools'));
+    }, 10000);
+    socket.addEventListener('open', () => { clearTimeout(openingTimeout); resolveOpen(); }, { once: true });
+    socket.addEventListener('error', error => { clearTimeout(openingTimeout); reject(error); }, { once: true });
   });
   let id = 0;
   const pending = new Map();
@@ -72,11 +78,28 @@ async function connectBrowser(browserDir) {
     const request = pending.get(message.id);
     if (!request) return;
     pending.delete(message.id);
+    clearTimeout(request.timer);
     if (message.error) request.reject(new Error(message.error.message));
     else request.resolve(message.result);
   });
+  socket.addEventListener('close', () => {
+    for (const request of pending.values()) {
+      clearTimeout(request.timer);
+      request.reject(new Error('Chromium DevTools disconnected'));
+    }
+    pending.clear();
+  });
   const send = (method, params = {}) => new Promise((resolveResponse, reject) => {
-    pending.set(++id, { resolve: resolveResponse, reject });
+    if (socket.readyState !== WebSocket.OPEN) {
+      reject(new Error('Chromium DevTools is unavailable'));
+      return;
+    }
+    const messageId = ++id;
+    const timer = setTimeout(() => {
+      pending.delete(messageId);
+      reject(new Error(`Chromium DevTools timed out on ${method}`));
+    }, 15000);
+    pending.set(messageId, { resolve: resolveResponse, reject, timer });
     socket.send(JSON.stringify({ id, method, params }));
   });
   await send('Network.enable');
@@ -93,7 +116,7 @@ async function connectBrowser(browserDir) {
   };
 }
 
-test('student dashboard and profile work in Chromium against the isolated FastAPI app', { timeout: 180000 }, async () => {
+test('student dashboard, profile and planner work in Chromium against the isolated FastAPI app', { timeout: 180000 }, async () => {
   assert.ok(chrome && existsSync(chrome), 'Set LEARNSPHERE_TEST_BROWSER to a Chromium executable.');
   const databaseDir = mkdtempSync(join(backend, '.phase4-browser-db-'));
   const browserRoot = join(frontend, 'node_modules');
@@ -111,11 +134,13 @@ test('student dashboard and profile work in Chromium against the isolated FastAP
     const port = await until('FastAPI fixture', () => {
       if (python.exitCode !== null) throw new Error(`FastAPI fixture stopped: ${backendErrors}`);
       return startup.match(/FIXTURE_PORT=(\d+)/)?.[1];
-    }, 20000);
+    }, 60000).catch(error => {
+      throw new Error(`${error.message}${backendErrors ? `\n${backendErrors}` : ''}`, { cause: error });
+    });
     const origin = `http://${host}:${frontendPort}`;
     const apiOrigin = `http://${host}:${port}`;
     await until('FastAPI health endpoint', async () => {
-      try { return (await fetch(`${apiOrigin}/api/v1/health`)).ok; } catch { return false; }
+      try { return (await fetch(`${apiOrigin}/api/v1/health`, { signal: AbortSignal.timeout(3000) })).ok; } catch { return false; }
     });
     vite = await createServer({ server: { host, port: frontendPort, strictPort: true, watch: null, hmr: false },
       define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiOrigin) } });
@@ -132,6 +157,7 @@ test('student dashboard and profile work in Chromium against the isolated FastAP
     const includes = text => evaluate(`document.body?.innerText.includes(${JSON.stringify(text)}) ?? false`);
     const visible = text => until(text, () => includes(text));
     const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const clickButton = text => evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(text)}).click()`);
     const fill = async (selector, value) => {
       await evaluate(`(() => { const element = document.querySelector(${JSON.stringify(selector)}); element.focus(); element.select(); })()`);
       await page.send('Input.insertText', { text: value });
@@ -144,7 +170,7 @@ test('student dashboard and profile work in Chromium against the isolated FastAP
     const register = async (name, email) => {
       await goto('/register');
       await visible('Create an account');
-      await click('#terms-check');
+      assert.equal(await includes('SOC-2 TYPE II'), false);
       await form({ '#reg-name': name, '#reg-email': email, '#reg-password': password, '#reg-confirm-password': password });
       await visible(`Welcome, ${name}`);
       await visible(email.toLowerCase());
@@ -164,6 +190,13 @@ test('student dashboard and profile work in Chromium against the isolated FastAP
       assert.deepEqual(values, ['0', 'Not yet assessed', '0', '0 days', '0', '0']);
     }
 
+    await goto('/');
+    await visible('Learn with intention.');
+    assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('a[href^="#"]'))
+      .map(link => link.hash).filter(hash => !document.getElementById(hash.slice(1)))`), []);
+    assert.equal(await includes('FERPA Compliant Privacy'), false);
+    assert.equal(await includes('Coding Practice'), false);
+
     await login('legacy@example.edu', 'Legacy Student');
     await click(`${dashboardLink}[href="/profile"]`);
     await visible('legacy-fixture');
@@ -172,6 +205,13 @@ test('student dashboard and profile work in Chromium against the isolated FastAP
 
     await register('Avery Mason', 'AVERY@example.edu');
     await assertEmpty();
+    assert.equal(await includes('Global search unavailable'), false);
+    await click('aside a[href="/settings"]');
+    await visible('Edit profile');
+    await click('main a[href="/profile"]');
+    await visible('Full name');
+    await goto('/dashboard');
+    await visible('Welcome, Avery Mason');
     for (const [href, heading] of [['/quiz', 'AI Assessment'], ['/daily-quizzes', 'Daily Quizzes'], ['/tutor', 'AI Tutor']]) {
       await click(`${dashboardLink}[href="${href}"]`);
       await until(href, () => evaluate(`location.pathname === ${JSON.stringify(href)}`));
@@ -279,10 +319,128 @@ test('student dashboard and profile work in Chromium against the isolated FastAP
     await visible('Welcome back');
     await login('avery@example.edu', 'Avery Rivera');
     await visible('28.57%');
+
+    await click(`${dashboardLink}[href="/tutor"]`);
+    await visible('AI-generated explanations without study documents.');
+    await until('Tutor ready', () => evaluate('!document.querySelector("fieldset:has([name=tutor-mode])")?.disabled'));
+    await fill('[aria-label="Ask the AI Tutor"]', 'What is a variable?');
+    await click('button[aria-label="Send question"]');
+    await visible('A variable represents an unknown value.');
+    assert.equal(await includes('Retrieved Sources'), false);
+    const general = await evaluate(`(async () => {
+      const tutor = await import('/src/services/tutorApi.ts');
+      return (await tutor.getConversations()).find(chat => chat.title === 'General Tutor chat');
+    })()`);
+    assert.deepEqual(general.document_ids, []);
+    await goto(`/tutor?conversation=${general.id}`);
+    await visible('A variable represents an unknown value.');
+    assert.equal(await includes('AI-generated explanations without study documents.'), true);
+    await clickButton('New Chat');
+    await evaluate(`[...document.querySelectorAll('label')].find(label => label.textContent.trim() === 'Study materials chat').click()`);
+    await visible('Answers grounded in your selected study materials');
+    await click('[aria-label="equations.txt"]');
+    await fill('[aria-label="Ask the AI Tutor"]', 'Explain the study notes.');
+    await click('button[aria-label="Send question"]');
+    await visible('Retrieved Sources');
+
+    await evaluate(`(async () => {
+      const { dailyQuizApi } = await import('/src/services/dailyQuizApi.ts');
+      await dailyQuizApi.cancel(${JSON.stringify(fixtures.challenge)});
+    })()`);
+    await click('aside a[href="/learning"]');
+    await until('planner form', () => evaluate('!!document.querySelector("#planner-objective")'));
+    assert.equal(await includes('Sample learning workspace'), false);
+    await fill('#planner-objective', 'Help me learn molecular geometry');
+    await evaluate(`(() => {
+      const failures = [429, 503];
+      let stale = true;
+      const original = window.fetch.bind(window);
+      window.phase8Approvals = 0;
+      window.fetch = async (url, options) => {
+        if (String(url).endsWith('/planner/workflows') && options.method === 'POST' && failures.length) {
+          return new Response(JSON.stringify({detail: 'Simulated outage'}), { status: failures.shift() });
+        }
+        if (String(url).endsWith('/continue') && stale) {
+          stale = false;
+          return new Response(JSON.stringify({detail: 'Simulated conflict'}), { status: 409 });
+        }
+        if (String(url).endsWith('/approve')) {
+          window.phase8Approvals++;
+          await new Promise(resolve => { window.phase8ReleaseApproval = resolve; });
+        }
+        return original(url, options);
+      };
+    })()`);
+    await clickButton('Generate plan');
+    await visible('Too many requests.');
+    await clickButton('Generate plan');
+    await visible('The learning service is temporarily unavailable.');
+    await clickButton('Generate plan');
+    await visible('Approval needed');
+    await visible('No recent assessment scores');
+    const planPath = await evaluate('location.pathname + location.search');
+    assert.match(planPath, /^\/learning\?workflow=[0-9a-f-]{36}$/);
+    assert.match(await evaluate('document.querySelector("li[aria-current=step]").innerText'), /Create a diagnostic assessment/);
+    await evaluate(`(() => {
+      const button = [...document.querySelectorAll('button')].find(item => item.textContent.trim() === 'Approve and create assessment');
+      button.click();
+      button.click();
+    })()`);
+    await visible('Applying your approval');
+    assert.equal(await evaluate('window.phase8Approvals'), 1);
+    await evaluate('window.phase8ReleaseApproval()');
+    await visible('Waiting for assessment submission');
+    assert.equal(await evaluate('window.phase8Approvals'), 1);
+    await clickButton('Continue plan');
+    await visible('This action conflicts with the latest workflow state.');
+    await until('workflow refreshed after conflict', () => evaluate(`![...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Continue plan').disabled`));
+    await clickButton('Continue plan');
+    await visible('Submit the diagnostic assessment before continuing this plan.');
+    await click('aside a[href="/dashboard"]');
+    await visible('Resumable learning plans');
+    await until('validated resume link', () => evaluate(`!!document.querySelector('section[aria-label="Resumable learning plans"] a')`));
+    await click('section[aria-label="Resumable learning plans"] a');
+    await visible('Open diagnostic assessment');
+    await click('a[href^="/quiz?assessment="]');
+    await visible('Question 1 of 5');
+    for (let number = 1; number <= 5; number++) {
+      await until(`assessment question ${number}`, () => includes(`Question ${number} of 5`));
+      await click('input[type="radio"]');
+      if (number < 5) await click('nav[aria-label="Question navigation"] button:last-child');
+    }
+    await evaluate('window.confirm = () => true');
+    await clickButton('Submit Assessment');
+    await visible('Assessment results');
+    await click(`a[href="${planPath}"]`);
+    await visible('Continue plan');
+    await clickButton('Continue plan');
+    await visible('Diagnostic accuracy: 100%');
+    await clickButton('Approve and create daily challenge');
+    await visible('Applying your approval');
+    await evaluate('window.phase8ReleaseApproval()');
+    await visible('Open daily challenge');
+    await click('a[href^="/daily-quizzes?challenge="]');
+    await visible('Daily Quizzes');
+    await visible('Day 1 of 7');
+    await click('aside a[href="/learning"]');
+    await until('new planner form', () => evaluate('!!document.querySelector("#planner-objective")'));
+    await fill('#planner-objective', 'Review amino acids');
+    await clickButton('Generate plan');
+    await visible('Approve and create assessment');
+    await clickButton('Cancel plan');
+    await visible('Cancelled');
+    assert.equal(await includes('Approve and create assessment'), false);
+
     await register('Jordan Kim', 'jordan@example.edu');
     await assertEmpty();
     assert.equal(await includes('Avery Rivera'), false);
     assert.equal(await includes('Algebra notes chat'), false);
+    assert.equal(await includes('Resumable learning plans'), false);
+    await goto(planPath);
+    await visible('This plan is unavailable for the signed-in account.');
+    assert.equal(await includes('molecular geometry'), false);
+    await goto('/dashboard');
+    await visible('Welcome, Jordan Kim');
     assert.equal(await evaluate(`(async () => {
       const { api } = await import('/src/services/api.ts');
       try { await api.getAssessmentResults(${JSON.stringify(fixtures.assessments[0])}); }
@@ -295,6 +453,9 @@ test('student dashboard and profile work in Chromium against the isolated FastAP
     assert.notEqual(await evaluate('document.documentElement.classList.contains("dark")'), dark);
     await click('button[aria-label="Toggle mobile menu"]');
     assert.ok(await evaluate('!!document.querySelector("div.fixed.inset-y-0:not([inert]) aside")'));
+    await click('div.fixed.inset-y-0:not([inert]) a[href="/learning"]');
+    await until('mobile planner form', () => evaluate('!!document.querySelector("#planner-objective")'));
+    assert.equal(await evaluate('document.querySelector("main").scrollWidth <= document.querySelector("main").clientWidth'), true);
   } finally {
     page?.close();
     await vite?.close();

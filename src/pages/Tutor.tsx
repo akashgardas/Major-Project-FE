@@ -32,6 +32,7 @@ import type {
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+type TutorMode = "general" | "documents";
 
 export default function Tutor() {
   const [params] = useSearchParams();
@@ -57,13 +58,15 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
     useState<string | null>(null);
 
   const [question, setQuestion] = useState("");
-  const [loading, setLoading] = useState(Boolean(linkedConversation));
+  const [mode, setMode] = useState<TutorMode>("general");
+  const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
   const busy = loading || uploading;
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const sending = useRef(false);
 
     useEffect(() => {
     chatEndRef.current?.scrollIntoView({
@@ -90,6 +93,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
           setMessages(history);
           setActiveConversation(chat.id);
           setSelectedDocs(chat.document_ids);
+          setMode(chat.document_ids.length ? "documents" : "general");
         }
       } catch (err) {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Unable to load tutor.");
@@ -132,7 +136,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
   function toggleDocument(id: string) {
 
-    if (activeConversation || busy) return;
+    if (mode !== "documents" || activeConversation || busy) return;
 
     setSelectedDocs(prev => {
 
@@ -200,6 +204,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
       setMessages(history);
       setActiveConversation(chat.id);
       setSelectedDocs(chat.document_ids);
+      setMode(chat.document_ids.length ? "documents" : "general");
 
     } catch (err) {
       setError(String(err));
@@ -241,13 +246,14 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
     const text = question.trim();
 
-    if (!text || busy) return;
+    if (!text || busy || sending.current) return;
 
-    if (!selectedDocs.length) {
+    if (mode === "documents" && !selectedDocs.length) {
       setError("Select at least one study document.");
       return;
     }
 
+    sending.current = true;
     setLoading(true);
     setError("");
 
@@ -257,7 +263,8 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
       if (!conversationId) {
 
         const chat = await createConversation(
-          selectedDocs
+          mode === "documents" ? selectedDocs : [],
+          mode === "documents" ? "Study materials chat" : "General Tutor chat",
         );
 
         conversationId = chat.id;
@@ -284,26 +291,24 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
       );
 
     } finally {
+      sending.current = false;
       setLoading(false);
     }
   }
 
     return (
-    <div className="flex h-[calc(100vh-100px)]
-                    gap-4 p-4">
+    <div className="flex flex-col gap-4 p-4 lg:h-[calc(100vh-100px)] lg:flex-row">
 
       {/* Tutor Sidebar */}
 
-      <aside className="w-72 shrink-0 overflow-y-auto
-                        rounded-xl border p-4
-                        bg-white dark:bg-slate-900">
+      <aside className="order-2 shrink-0 overflow-y-auto rounded-xl border border-border-subtle bg-surface-card p-4 lg:order-none lg:w-64 xl:w-72">
 
         <button
           onClick={startNewChat}
           disabled={busy}
           className="flex w-full items-center
                      justify-center gap-2 rounded-lg
-                     bg-[#142B44] p-3 text-white"
+                     bg-primary-navy p-3 text-white"
         >
           <Plus size={18} />
           New Chat
@@ -311,7 +316,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
         <h3 className="mb-3 mt-6 text-xs
                        font-semibold uppercase
-                       text-gray-500">
+                       text-text-secondary">
           Recent Conversations
         </h3>
 
@@ -319,7 +324,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
           <div
             key={chat.id}
             className="mb-2 flex items-center gap-2
-                       rounded-lg border p-2"
+                       rounded-lg border border-border-subtle p-2"
           >
             <MessageSquare size={16} />
 
@@ -329,6 +334,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
               className="flex-1 truncate text-left text-sm"
             >
               {chat.title}
+              <span className="block text-xs text-text-secondary">{chat.document_ids.length ? "Study materials" : "General Tutor"}</span>
             </button>
 
             <button
@@ -344,14 +350,14 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
         <h3 className="mb-3 mt-6 text-xs
                        font-semibold uppercase
-                       text-gray-500">
+                       text-text-secondary">
           Study Materials
         </h3>
 
         <label className="flex cursor-pointer
                           flex-col items-center
                           gap-2 rounded-lg
-                          border border-dashed p-4">
+                          border border-dashed border-input-border p-4">
 
           {uploading
             ? <Loader2 className="animate-spin" />
@@ -381,26 +387,28 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
         </label>
 
-        <p className="my-3 text-xs text-gray-500">
-          {selectedDocs.length}/5 documents selected
+        <p className="my-3 text-xs text-text-secondary">
+          {mode === "documents" ? `${selectedDocs.length}/5 documents selected` : "Switch to Study materials chat to select documents."}
         </p>
 
         {documents.map(doc => (
           <div
             key={doc.id}
             className="mb-2 flex items-center
-                       gap-2 rounded-lg border p-2"
+                       gap-2 rounded-lg border border-border-subtle p-2"
           >
 
             <input
               type="checkbox"
               disabled={
                 busy ||
+                mode !== "documents" ||
                 !!activeConversation ||
                 doc.status !== "ready"
               }
               checked={selectedDocs.includes(doc.id)}
               onChange={() => toggleDocument(doc.id)}
+              aria-label={doc.filename}
             />
 
             <FileText size={16} />
@@ -410,7 +418,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
                 {doc.filename}
               </p>
 
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-text-secondary">
                 {doc.status}
               </p>
             </div>
@@ -438,47 +446,50 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
       {/* Main Chat Area */}
 
-      <main className="flex min-w-0 flex-1
-                       flex-col rounded-xl border
-                       bg-white dark:bg-slate-900">
+      <section className="flex min-w-0 flex-1 flex-col rounded-xl border border-border-subtle bg-surface-card" aria-label="Tutor chat">
 
-        <header className="border-b p-4">
+        <header className="border-b border-border-subtle p-4">
           <h1 className="text-xl font-semibold">
             AI Tutor
           </h1>
 
-          <p className="text-sm text-gray-500">
-            Learn from your uploaded study materials
+          <fieldset className="mt-3 flex flex-wrap gap-2" disabled={busy || activeConversation !== null}>
+            <legend className="sr-only">Tutor mode</legend>
+            {([["general", "General AI Tutor"], ["documents", "Study materials chat"]] as const).map(([value, label]) => (
+              <label key={value} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${mode === value ? "border-copper bg-surface-subtle font-semibold" : "border-border-subtle"}`}>
+                <input type="radio" name="tutor-mode" checked={mode === value} onChange={() => { setMode(value); setError(""); }} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+          <p className="mt-2 text-sm text-text-secondary">
+            {mode === "general"
+              ? "AI-generated explanations without study documents."
+              : "Answers grounded in your selected study materials, with references when available."}
           </p>
         </header>
 
         {error && (
-          <div className="m-4 whitespace-pre-wrap
-                          rounded-lg bg-red-50
-                          p-3 text-sm text-red-700">
+          <div role="alert" className="m-4 whitespace-pre-wrap
+                          rounded-lg bg-error-container
+                          p-3 text-sm text-error">
             {error}
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="min-h-40 flex-1 overflow-y-auto p-4 sm:p-6">
 
           {messages.length === 0 && (
             <div className="flex h-full flex-col
                             items-center justify-center
                             text-center">
 
-              <MessageSquare
-                size={42}
-                className="mb-4 text-[#B37C50]"
-              />
-
               <h2 className="text-2xl font-semibold">
                 What would you like to learn?
               </h2>
 
-              <p className="mt-2 text-gray-500">
-                Upload and select your study materials
-                to begin.
+              <p className="mt-2 text-text-secondary">
+                {mode === "general" ? "Ask about a concept you want to understand." : "Upload or select ready study materials to begin."}
               </p>
 
             </div>
@@ -497,8 +508,8 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
               <div
                 className={`max-w-[85%] rounded-xl p-4 ${
                   message.role === "user"
-                    ? "bg-[#142B44] text-white"
-                    : "bg-gray-100 dark:bg-slate-800"
+                    ? "bg-primary-navy text-white"
+                    : "bg-surface-subtle"
                 }`}
               >
 
@@ -515,7 +526,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
                 )}
 
                 {!!message.sources.length && (
-                  <div className="mt-4 border-t pt-3">
+                  <div className="mt-4 border-t border-border-subtle pt-3">
 
                     <p className="mb-2 text-xs font-semibold">
                       Retrieved Sources
@@ -524,7 +535,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
                     {message.sources.map((source, i) => (
                       <p
                         key={i}
-                        className="text-xs text-gray-500"
+                        className="text-xs text-text-secondary"
                       >
                         [{source.reference}] {source.source}
 
@@ -550,8 +561,8 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
           ))}
 
           {loading && (
-            <div className="flex items-center gap-2
-                            text-sm text-gray-500">
+            <div role="status" className="flex items-center gap-2
+                            text-sm text-text-secondary">
               <Loader2
                 size={18}
                 className="animate-spin"
@@ -567,7 +578,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
         {/* Question Input */}
 
         <form
-          className="flex gap-3 border-t p-4"
+          className="flex gap-3 border-t border-border-subtle p-4"
           onSubmit={e => {
             e.preventDefault();
             handleSend();
@@ -578,15 +589,17 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
             value={question}
             maxLength={2000}
             onChange={e => setQuestion(e.target.value)}
-            placeholder="Ask about your study materials..."
-            className="flex-1 rounded-lg border
+            aria-label="Ask the AI Tutor"
+            placeholder={mode === "general" ? "Ask a learning question…" : "Ask about your study materials…"}
+            className="min-w-0 flex-1 rounded-lg border border-input-border
                        bg-transparent p-3 outline-none"
           />
 
           <button
             type="submit"
-            disabled={busy || !question.trim()}
-            className="rounded-lg bg-[#B37C50]
+            aria-label="Send question"
+            disabled={busy || !question.trim() || (mode === "documents" && !selectedDocs.length)}
+            className="rounded-lg bg-copper
                        px-5 text-white
                        disabled:opacity-50"
           >
@@ -595,7 +608,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
         </form>
 
-      </main>
+      </section>
     </div>
   );
 }

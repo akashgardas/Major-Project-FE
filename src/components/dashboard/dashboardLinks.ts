@@ -4,6 +4,7 @@ export const quickActions = [
   { title: 'AI Tutor', icon: 'psychiatry', to: '/tutor' },
   { title: 'AI Assessment', icon: 'quiz', to: '/quiz' },
   { title: 'Daily Quizzes', icon: 'event_available', to: '/daily-quizzes' },
+  { title: 'Learning Planner', icon: 'menu_book', to: '/learning' },
   { title: 'Student Profile', icon: 'person', to: '/profile' },
 ];
 

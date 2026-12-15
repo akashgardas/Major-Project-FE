@@ -16,7 +16,7 @@ export const Landing: React.FC = () => {
               
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase border transition-colors bg-surface-card border-border-subtle text-copper">
                 <span className="w-2 h-2 rounded-full bg-copper"></span>
-                Adaptive Cohort &amp; Self-Paced Platform
+                Self-Paced Learning
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-[56px] leading-[1.12] font-serif-italic font-medium tracking-tight text-text-primary">
@@ -41,21 +41,6 @@ export const Landing: React.FC = () => {
                 </a>
               </div>
 
-              {/* Trust Badges */}
-              <div className="pt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-soft-navy">
-                <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">psychology</span>
-                  <span>Cognitive Mastery Model</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">speed</span>
-                  <span>Self-Paced Progression</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[16px]">verified_user</span>
-                  <span>FERPA Compliant Privacy</span>
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -70,7 +55,7 @@ export const Landing: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold tracking-tight text-text-primary">Personalized Learning</h3>
-                  <p className="text-xs mt-1 leading-normal text-text-secondary">Calibrated curriculums structured specifically for your knowledge gaps.</p>
+                  <p className="text-xs mt-1 leading-normal text-text-secondary">Build a plan around your objective and available assessment results.</p>
                 </div>
               </div>
 
@@ -80,7 +65,7 @@ export const Landing: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold tracking-tight text-text-primary">Adaptive Practice</h3>
-                  <p className="text-xs mt-1 leading-normal text-text-secondary">Assessments that scale dynamically based on demonstrated mastery.</p>
+                  <p className="text-xs mt-1 leading-normal text-text-secondary">Daily quiz difficulty adapts to recent scores.</p>
                 </div>
               </div>
 
@@ -90,7 +75,7 @@ export const Landing: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold tracking-tight text-text-primary">AI Tutoring</h3>
-                  <p className="text-xs mt-1 leading-normal text-text-secondary">Socratic conversation that challenges reasoning rather than giving away solutions.</p>
+                  <p className="text-xs mt-1 leading-normal text-text-secondary">Ask for explanations or discuss your study materials.</p>
                 </div>
               </div>
 
@@ -100,7 +85,7 @@ export const Landing: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-sm font-bold tracking-tight text-text-primary">Progress Tracking</h3>
-                  <p className="text-xs mt-1 leading-normal text-text-secondary">Retention curves and conceptual velocity measured with research precision.</p>
+                  <p className="text-xs mt-1 leading-normal text-text-secondary">Review scores, practice streaks, and completed learning activity.</p>
                 </div>
               </div>
             </div>
@@ -116,18 +101,18 @@ export const Landing: React.FC = () => {
                 Everything you need to learn better.
               </h2>
               <p className="text-base sm:text-lg text-text-secondary">
-                Purpose-built instruments designed for depth, discipline, and verifiable intellectual retention.
+                Set a goal, practise a topic, and review the results.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
               {[
-                { title: 'Personalized Learning Paths', icon: 'route', desc: 'Learning plans adapt to your goals, progress, and knowledge level. Topics automatically re-order and expand when foundational concepts require reinforcement.' },
-                { title: 'AI Learning Assistant', icon: 'smart_toy', desc: 'Ask questions, get explanations, and learn through interactive conversations. The assistant guides your mental model using targeted questioning rather than static answers.' },
-                { title: 'Adaptive Assessments', icon: 'quiz', desc: 'Quizzes and practice sessions adjust to your performance in real time. Items increase in nuance as you demonstrate mastery, ensuring zero time is wasted on resolved topics.' },
-                { title: 'Coding Practice', icon: 'code', desc: 'Practice programming with guided challenges, hints, and feedback. In-browser sandbox runs unit tests immediately with algorithmic time-complexity checks.' },
-                { title: 'Learn From Your Documents', icon: 'upload_file', desc: 'Upload learning material, research papers, lecture slide decks, and syllabi to interact through intelligent Q&A with citeable margin annotations.' },
-                { title: 'Progress Intelligence', icon: 'insights', desc: 'Understand your strengths, weak areas, and what to learn next. Visual retention decay modeling prompts timely revisions before concepts fade.' },
+                { title: 'Learning Planner', icon: 'route', desc: 'Set a learning objective and review recommended next steps. Approve an assessment or challenge when you are ready.' },
+                { title: 'AI Tutor', icon: 'smart_toy', desc: 'Ask general learning questions and return to saved conversations.' },
+                { title: 'AI Assessments', icon: 'quiz', desc: 'Choose an educational topic, difficulty and question count. Submit your answers to review scores and explanations.' },
+                { title: 'Daily Quizzes', icon: 'event_available', desc: 'Practise a topic over several days with difficulty based on recent results.' },
+                { title: 'Learn From Your Documents', icon: 'upload_file', desc: 'Upload study materials and ask questions with references to retrieved sources.' },
+                { title: 'Learning Dashboard', icon: 'insights', desc: 'Review recorded assessments, daily practice and recent activity.' },
               ].map((f, i) => (
                 <div key={i} className="p-7 rounded-xl border transition-all duration-200 flex flex-col justify-between hover:-translate-y-1 hover:shadow-md bg-surface-card border-border-subtle">
                   <div className="space-y-4">
@@ -136,10 +121,6 @@ export const Landing: React.FC = () => {
                     </div>
                     <h3 className="text-lg font-bold tracking-tight text-text-primary">{f.title}</h3>
                     <p className="text-sm leading-relaxed text-text-secondary">{f.desc}</p>
-                  </div>
-                  <div className="mt-6 pt-4 border-t text-xs font-semibold flex items-center gap-1.5 border-border-subtle text-copper">
-                    <span>Explore feature</span>
-                    <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
                   </div>
                 </div>
               ))}
@@ -156,7 +137,7 @@ export const Landing: React.FC = () => {
                 Your learning journey starts here.
               </h2>
               <p className="text-base sm:text-lg leading-relaxed font-normal text-text-secondary">
-                Build skills at your pace, follow a path designed around you, and keep improving with measurable, verifiable mastery.
+                Build skills at your pace and track your learning activity.
               </p>
 
               <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -169,9 +150,6 @@ export const Landing: React.FC = () => {
                 </Link>
               </div>
 
-              <p className="text-xs text-soft-navy">
-                No credit card required. Free tier includes your first personalized learning path and 3 adaptive assessments.
-              </p>
             </div>
           </div>
         </section>

@@ -57,23 +57,13 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
               <span className="italic font-normal text-copper">Grow with direction.</span>
             </h1>
             <p className="font-body-lg text-body-lg text-text-secondary max-w-md pt-space-xs leading-relaxed">
-              Your personalized learning trajectory, calibrated continuously by discreet cognitive agents built around your intellectual milestones.
+              Study with AI Tutor, set a learning objective, and review your practice results.
             </p>
           </div>
 
 
         </div>
 
-        {/* Bottom Proof of Rigor & Trust Standards */}
-        <div className="relative z-10 pt-space-md border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm text-text-secondary">
-          <p className="font-body-sm text-body-sm italic">
-            "Engineered for intellectual retention and adaptive mastery."
-          </p>
-          <div className="flex items-center gap-2 font-label-sm text-label-sm uppercase tracking-wider shrink-0 bg-surface-card px-2.5 py-1 rounded border border-border-subtle shadow-sm">
-            <span className="material-symbols-outlined text-[15px] text-copper">verified_user</span>
-            <span className="font-medium">FERPA • SOC-2 TYPE II</span>
-          </div>
-        </div>
       </aside>
 
       {/* RIGHT AUTHENTICATION PANEL */}

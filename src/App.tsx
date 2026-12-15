@@ -5,8 +5,6 @@ import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Dashboard } from './pages/Dashboard';
-import { Learning } from './pages/Learning';
-// import { AITutor } from './pages/AITutor';
 import { Quiz } from './pages/Quiz';
 import { AppLayout } from './components/layout/AppLayout';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -17,6 +15,7 @@ import { api } from './services/api';
 import Tutor from "./pages/Tutor";
 
 const DailyQuizzes = lazy(() => import('./pages/DailyQuizzes'));
+const LearningPlanner = lazy(() => import('./pages/LearningPlanner').then(module => ({ default: module.LearningPlanner })));
 
 function App() {
   const session = useSyncExternalStore(api.subscribe, api.getSession);
@@ -33,8 +32,7 @@ function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/settings" element={<Settings />} />
-              <Route path="/learning" element={<Learning />} />
-              {/* <Route path="/learn" element={<AITutor />} /> */}
+              <Route path="/learning" element={<Suspense fallback={<p role="status" className="p-6 text-text-secondary">Loading Learning Planner…</p>}><LearningPlanner /></Suspense>} />
               <Route path="tutor" element={<Tutor />} />
               <Route path="/quiz" element={<Quiz />} />
               <Route path="/daily-quizzes" element={
