@@ -5,6 +5,7 @@ import {
 } from '../components/dashboard/DashboardSections';
 import { quickActions } from '../components/dashboard/dashboardLinks';
 import { useDashboardResource } from '../components/dashboard/useDashboardResource';
+import { ResumableWorkflows } from '../components/planner/ResumableWorkflows';
 import { useStudent } from '../contexts/authContext';
 import { dashboardApi } from '../services/dashboardApi';
 import type { DashboardSummary } from '../types/dashboard';
@@ -53,7 +54,7 @@ function StudentDashboard({ name, email }: { name: string; email: string }) {
         )}
       </header>
 
-      <nav aria-label="Quick actions" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <nav aria-label="Quick actions" className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
         {quickActions.map(item => (
           <Link key={item.to} to={item.to}
             className="flex min-w-0 items-center gap-2 rounded-lg border border-border-subtle bg-surface-card p-2.5 text-sm font-semibold transition-colors hover:border-copper/50 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-copper sm:px-3">
@@ -62,6 +63,8 @@ function StudentDashboard({ name, email }: { name: string; email: string }) {
           </Link>
         ))}
       </nav>
+
+      <ResumableWorkflows />
 
       <section aria-labelledby="learning-overview" className={dashboardPanel}>
         <h2 id="learning-overview" className={sectionHeading}>Learning overview</h2>

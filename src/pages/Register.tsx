@@ -72,15 +72,6 @@ export const Register: React.FC = () => {
 
           </Link>
 
-          <div className="flex items-center gap-2">
-
-            <span className="font-label-sm text-label-sm text-text-secondary font-medium">
-              Network: Secure
-            </span>
-
-            <span className="w-2 h-2 rounded-full bg-soft-navy"></span>
-
-          </div>
 
         </div>
 
@@ -94,7 +85,7 @@ export const Register: React.FC = () => {
             </h2>
 
             <p className="font-body-md text-body-md text-text-secondary mt-1">
-              Begin your personalized curriculum and interactive learning journey.
+              Save your learning plans, Tutor conversations, and quiz results.
             </p>
 
           </div>
@@ -355,43 +346,6 @@ export const Register: React.FC = () => {
 
             </div>
 
-            {/* Terms */}
-            <div className="flex items-start gap-2.5 pt-1">
-
-              <input
-                id="terms-check"
-                type="checkbox"
-                required
-                className="mt-1 h-4 w-4 rounded border-input-border text-primary-navy focus:ring-primary-navy/20 accent-primary-navy cursor-pointer"
-              />
-
-              <label
-                className="font-body-sm text-body-sm text-text-secondary cursor-pointer leading-tight"
-                htmlFor="terms-check"
-              >
-
-                I agree to the{' '}
-
-                <a
-                  className="text-copper hover:underline font-medium"
-                  href="#"
-                >
-                  Terms of Service
-                </a>{' '}
-
-                and{' '}
-
-                <a
-                  className="text-copper hover:underline font-medium"
-                  href="#"
-                >
-                  Privacy Policy
-                </a>
-
-              </label>
-
-            </div>
-
             {/* Submit */}
             <button
               type="submit"
@@ -490,18 +444,6 @@ export const Register: React.FC = () => {
 
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-center gap-1.5 text-label-sm font-label-sm text-text-secondary pt-2 mt-auto">
-
-          <span className="material-symbols-outlined text-[15px] text-primary-navy">
-            verified_user
-          </span>
-
-          <span>
-            Protected by 256-bit SSL encryption • FERPA academic data protection standards.
-          </span>
-
-        </div>
 
       </section>
 

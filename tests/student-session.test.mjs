@@ -148,8 +148,9 @@ test('scrubs the Google callback URL and clears the local session even when logo
   const api = new SessionApi('http://localhost:8000');
   mockServer(t, (path, options) => {
     if (path === `${authPath}/logout`) throw new TypeError('Network unavailable');
+    if (path === `${authPath}/refresh`) return Response.json({ access_token: 'cookie-fixture' });
     assert.equal(path, profilePath);
-    assert.equal(options.headers.get('Authorization'), 'Bearer oauth-fixture');
+    assert.equal(options.headers.get('Authorization'), 'Bearer cookie-fixture');
     return Response.json(first);
   });
   api.initialize();

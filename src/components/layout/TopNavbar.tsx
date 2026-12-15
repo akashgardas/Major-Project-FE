@@ -20,19 +20,6 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ onMenuClick }) => {
           <span className="material-symbols-outlined text-[24px]">menu</span>
         </button>
 
-        {/* Search Bar */}
-        <div className="relative w-full max-w-md hidden sm:block">
-          <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-text-secondary">
-            <span className="material-symbols-outlined text-[18px]">search</span>
-          </span>
-          <input
-            type="text"
-            aria-label="Global search unavailable"
-            disabled
-            placeholder="Global search unavailable"
-            className="w-full pl-10 pr-4 py-2 rounded-lg bg-page-bg border border-input-border focus:border-input-focus focus:ring-1 focus:ring-input-focus text-body-sm font-body-sm text-text-primary placeholder-text-secondary/70 transition-all outline-none"
-          />
-        </div>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-4 ml-4 shrink-0">

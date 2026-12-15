@@ -73,10 +73,10 @@ export class SessionApi {
     if (this.initialized) return;
     this.initialized = true;
     const url = new URL(window.location.href);
-    const callbackToken = url.searchParams.get('token');
-    if (url.searchParams.has('token')) {
+    const googleReturn = url.searchParams.get('auth') === 'google';
+    if (googleReturn || url.searchParams.has('token')) {
       url.searchParams.delete('token');
-      if (url.searchParams.get('auth') === 'google') url.searchParams.delete('auth');
+      if (googleReturn) url.searchParams.delete('auth');
       window.history.replaceState(window.history.state, '', url);
     }
     localStorage.removeItem('access_token');
@@ -88,8 +88,11 @@ export class SessionApi {
       this.clear('anonymous');
       if (!this.signedOut) void this.restoreSession();
     });
-    if (callbackToken) {
-      void this.establishSession(async () => ({ access_token: callbackToken })).catch(() => {});
+    if (googleReturn) {
+      this.signedOut = false;
+      void this.restoreSession().then(() => {
+        if (this.session.status === 'authenticated') this.announce('signed-in');
+      });
     } else {
       void this.restoreSession();
     }

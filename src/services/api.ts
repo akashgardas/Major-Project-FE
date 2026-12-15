@@ -1,4 +1,5 @@
 import { SessionApi } from './session';
+import { createPlannerApi } from './plannerApi';
 import type {
   Assessment,
   AssessmentAnswer,
@@ -18,8 +19,8 @@ class ApiService extends SessionApi {
     });
   }
 
-  public getAssessment(id: string): Promise<Assessment> {
-    return this.request(`${ASSESSMENTS_PATH}/${encodeURIComponent(id)}`);
+  public getAssessment(id: string, signal?: AbortSignal): Promise<Assessment> {
+    return this.request(`${ASSESSMENTS_PATH}/${encodeURIComponent(id)}`, { signal });
   }
 
   public submitAssessment(id: string, answers: AssessmentAnswer[]): Promise<AssessmentResult> {
@@ -39,3 +40,4 @@ class ApiService extends SessionApi {
 }
 
 export const api = new ApiService(API_BASE_URL);
+export const plannerApi = createPlannerApi(api);

@@ -287,7 +287,6 @@ export const Login: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="text-sm font-semibold text-text-primary" htmlFor="passwordInput">Password</label>
-                  <a className="text-xs text-copper hover:text-copper-hover font-semibold hover:underline transition-colors" href="#">Forgot password?</a>
                 </div>
                 <div className="relative">
                   <input

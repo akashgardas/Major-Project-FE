@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AssessmentResults } from '../components/assessment/AssessmentResults';
 import { api } from '../services/api';
+import { isWorkflowId, plannerLink } from '../services/plannerLinks';
 import { assessmentDifficulties, assessmentQuestionCounts, optionLabels } from '../types/assessment';
 import type {
   Assessment, AssessmentDifficulty, AssessmentQuestionCount, AssessmentResult, AssessmentSummary, OptionIndex,
@@ -26,13 +27,15 @@ function hasStatus(error: unknown, status: number) {
 export function Quiz() {
   const [params, setParams] = useSearchParams();
   const assessmentId = params.get('assessment');
+  const workflowId = params.get('workflow');
   const practiceTopic = params.get('topic')?.slice(0, 300) ?? '';
   return <QuizPage key={JSON.stringify([assessmentId, practiceTopic])} assessmentId={assessmentId} practiceTopic={practiceTopic}
+    workflowId={assessmentId && isWorkflowId(workflowId) ? workflowId : null}
     onNewAssessment={assessmentId ? () => setParams({}) : undefined} />;
 }
 
-function QuizPage({ assessmentId, practiceTopic, onNewAssessment }: {
-  assessmentId: string | null; practiceTopic: string; onNewAssessment?: () => void;
+function QuizPage({ assessmentId, practiceTopic, workflowId, onNewAssessment }: {
+  assessmentId: string | null; practiceTopic: string; workflowId: string | null; onNewAssessment?: () => void;
 }) {
   const [view, setView] = useState<View>({ kind: 'setup' });
   const [topic, setTopic] = useState(practiceTopic);
@@ -61,12 +64,15 @@ function QuizPage({ assessmentId, practiceTopic, onNewAssessment }: {
   useEffect(() => {
     if (!assessmentId) return;
     const controller = new AbortController();
-    void api.getAssessmentResults(assessmentId, controller.signal).then(result => {
-      if (!controller.signal.aborted) setView({ kind: 'results', result });
+    void api.getAssessment(assessmentId, controller.signal).then(async stored => {
+      const next: View = stored.status === 'pending'
+        ? { kind: 'questions', assessment: stored }
+        : { kind: 'results', result: await api.getAssessmentResults(assessmentId, controller.signal) };
+      if (!controller.signal.aborted) setView(next);
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       if (hasStatus(error, 401)) setSessionExpired(true);
-      else setActionError(hasStatus(error, 404) ? 'This assessment result is unavailable.' : 'Could not load this assessment result.');
+      else setActionError(hasStatus(error, 404) ? 'This assessment is unavailable.' : 'Could not load this assessment.');
     }).finally(() => {
       if (controller.signal.aborted) return;
       requestInFlight.current = false;
@@ -188,16 +194,19 @@ function QuizPage({ assessmentId, practiceTopic, onNewAssessment }: {
           <h1 className="font-headline-xl text-3xl sm:text-4xl text-text-primary font-bold tracking-tight">AI Assessment</h1>
           {assessment && !sessionExpired && <p className="mt-2 text-text-secondary wrap-break-word">{assessment.topic} · <span className="capitalize">{assessment.difficulty}</span></p>}
         </div>
-        {view.kind !== 'setup' && !sessionExpired && (
-          <button className={secondary} disabled={busy !== null} onClick={() => {
-            if (onNewAssessment) {
-              onNewAssessment();
-              return;
-            }
-            setActionError('');
-            setView({ kind: 'setup' });
-          }}>New Assessment</button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {workflowId && !sessionExpired && <Link className={view.kind === 'results' ? primary : secondary} to={plannerLink(workflowId)}>Return to learning plan</Link>}
+          {(view.kind !== 'setup' || (assessmentId && !busy)) && !sessionExpired && (
+            <button className={secondary} disabled={busy !== null} onClick={() => {
+              if (onNewAssessment) {
+                onNewAssessment();
+                return;
+              }
+              setActionError('');
+              setView({ kind: 'setup' });
+            }}>New Assessment</button>
+          )}
+        </div>
       </header>
 
       {sessionExpired ? (
@@ -212,7 +221,7 @@ function QuizPage({ assessmentId, practiceTopic, onNewAssessment }: {
             {busy && <p role="status" className="text-sm text-text-secondary">
               {busy === 'generate' ? 'Generating questions…' : busy === 'submit' ? 'Submitting assessment…' : 'Loading assessment…'}
             </p>}
-            {view.kind === 'setup' && (
+            {view.kind === 'setup' && !assessmentId && (
               <form onSubmit={generate} className={`${panel} border-l-4 border-l-primary-navy`}>
                 <h2 className="font-headline-lg text-2xl font-bold mb-5">Configure assessment</h2>
                 <fieldset disabled={busy !== null} className="space-y-5">
