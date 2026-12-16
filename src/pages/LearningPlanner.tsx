@@ -121,7 +121,10 @@ function PlannerWorkspace({ studentId, workflowId }: { studentId: string; workfl
           <h1 className="font-headline-xl text-3xl font-bold tracking-tight sm:text-4xl">Learning Planner</h1>
           <p className="mt-2 text-sm text-text-secondary sm:text-base">Set a learning objective and follow the next steps at your pace.</p>
         </div>
-        {workflowId !== null && <Link className={secondary} to="/learning">New plan</Link>}
+        <div className="flex flex-wrap gap-2">
+          <Link className={secondary} to="/learning">My Learning</Link>
+          {workflowId !== null && <Link className={secondary} to="/learning/planner">New plan</Link>}
+        </div>
       </header>
       {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container p-3 text-sm text-error">
         <p>{error}</p>

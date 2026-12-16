@@ -1,5 +1,8 @@
-import { useEffect, useState, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState, useRef } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { roadmapTopicLink, topicReference } from "../components/learning/topicLinks";
+import type { TopicReference } from "../components/learning/topicLinks";
+import { coursesApi } from "../services/api";
 
 import {
   Upload,
@@ -37,10 +40,16 @@ type TutorMode = "general" | "documents";
 export default function Tutor() {
   const [params] = useSearchParams();
   const linkedConversation = params.get("conversation");
-  return <TutorWorkspace key={linkedConversation ?? ""} linkedConversation={linkedConversation} />;
+  const courseId = params.get("course");
+  const topicId = params.get("topicId");
+  const learningTopic = useMemo(() => topicReference(courseId, topicId), [courseId, topicId]);
+  return <TutorWorkspace key={JSON.stringify([linkedConversation, learningTopic])}
+    linkedConversation={linkedConversation} learningTopic={learningTopic} />;
 }
 
-function TutorWorkspace({ linkedConversation }: { linkedConversation: string | null }) {
+function TutorWorkspace({ linkedConversation, learningTopic }: {
+  linkedConversation: string | null; learningTopic: TopicReference | null;
+}) {
 
   const [documents, setDocuments] =
     useState<StudyDocument[]>([]);
@@ -62,6 +71,8 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [topicTitle, setTopicTitle] = useState("");
+  const [topicChatId, setTopicChatId] = useState<string | null>(null);
 
   const busy = loading || uploading;
 
@@ -78,13 +89,15 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
     const controller = new AbortController();
     async function initialize() {
       try {
-        const [docs, chats] = await Promise.all([
+        const [docs, chats, topic] = await Promise.all([
           getDocuments(controller.signal),
-          getConversations(controller.signal)
+          getConversations(controller.signal),
+          learningTopic ? coursesApi.topic(learningTopic.courseId, learningTopic.topicId, controller.signal) : null,
         ]);
         if (controller.signal.aborted) return;
         setDocuments(docs);
         setConversations(chats);
+        if (topic?.kind === "topic") setTopicTitle(topic.title);
         if (linkedConversation) {
           const chat = chats.find(item => item.id === linkedConversation);
           if (!chat) throw new Error("This Tutor conversation is unavailable.");
@@ -103,7 +116,7 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
     }
     void initialize();
     return () => controller.abort();
-  }, [linkedConversation]);
+  }, [linkedConversation, learningTopic]);
 
     async function handleUpload(files: File[]) {
 
@@ -262,10 +275,11 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
 
       if (!conversationId) {
 
-        const chat = await createConversation(
-          mode === "documents" ? selectedDocs : [],
-          mode === "documents" ? "Study materials chat" : "General Tutor chat",
-        );
+        const documentIds = mode === "documents" ? selectedDocs : [];
+        const chat = learningTopic
+          ? await coursesApi.topicTutor(learningTopic.courseId, learningTopic.topicId, documentIds)
+          : await createConversation(documentIds, mode === "documents" ? "Study materials chat" : "General Tutor chat");
+        if (learningTopic) setTopicChatId(chat.id);
 
         conversationId = chat.id;
 
@@ -452,6 +466,12 @@ function TutorWorkspace({ linkedConversation }: { linkedConversation: string | n
           <h1 className="text-xl font-semibold">
             AI Tutor
           </h1>
+          {learningTopic && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+            <Link to={roadmapTopicLink(learningTopic)} className="font-semibold underline">Return to roadmap</Link>
+            {topicTitle && (!activeConversation || activeConversation === topicChatId) && (
+              <span className="wrap-break-word text-text-secondary">{topicTitle}</span>
+            )}
+          </div>}
 
           <fieldset className="mt-3 flex flex-wrap gap-2" disabled={busy || activeConversation !== null}>
             <legend className="sr-only">Tutor mode</legend>

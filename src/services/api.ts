@@ -1,5 +1,6 @@
 import { SessionApi } from './session';
 import { createPlannerApi } from './plannerApi';
+import { createCourseApi } from './courseApi';
 import type {
   Assessment,
   AssessmentAnswer,
@@ -41,3 +42,4 @@ class ApiService extends SessionApi {
 
 export const api = new ApiService(API_BASE_URL);
 export const plannerApi = createPlannerApi(api);
+export const coursesApi = createCourseApi(api);

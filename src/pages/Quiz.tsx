@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AssessmentResults } from '../components/assessment/AssessmentResults';
+import { AssessmentOptions } from '../components/assessment/AssessmentOptions';
+import { queryTopicReference, roadmapTopicLink } from '../components/learning/topicLinks';
 import { api } from '../services/api';
 import { isWorkflowId, plannerLink } from '../services/plannerLinks';
-import { assessmentDifficulties, assessmentQuestionCounts, optionLabels } from '../types/assessment';
+import { optionLabels } from '../types/assessment';
 import type {
   Assessment, AssessmentDifficulty, AssessmentQuestionCount, AssessmentResult, AssessmentSummary, OptionIndex,
 } from '../types/assessment';
@@ -29,13 +31,16 @@ export function Quiz() {
   const assessmentId = params.get('assessment');
   const workflowId = params.get('workflow');
   const practiceTopic = params.get('topic')?.slice(0, 300) ?? '';
+  const topicReference = queryTopicReference(params);
   return <QuizPage key={JSON.stringify([assessmentId, practiceTopic])} assessmentId={assessmentId} practiceTopic={practiceTopic}
     workflowId={assessmentId && isWorkflowId(workflowId) ? workflowId : null}
+    roadmapReturn={assessmentId && topicReference ? roadmapTopicLink(topicReference) : null}
     onNewAssessment={assessmentId ? () => setParams({}) : undefined} />;
 }
 
-function QuizPage({ assessmentId, practiceTopic, workflowId, onNewAssessment }: {
+function QuizPage({ assessmentId, practiceTopic, workflowId, onNewAssessment, roadmapReturn }: {
   assessmentId: string | null; practiceTopic: string; workflowId: string | null; onNewAssessment?: () => void;
+  roadmapReturn: string | null;
 }) {
   const [view, setView] = useState<View>({ kind: 'setup' });
   const [topic, setTopic] = useState(practiceTopic);
@@ -196,6 +201,7 @@ function QuizPage({ assessmentId, practiceTopic, workflowId, onNewAssessment }: 
         </div>
         <div className="flex flex-wrap gap-2">
           {workflowId && !sessionExpired && <Link className={view.kind === 'results' ? primary : secondary} to={plannerLink(workflowId)}>Return to learning plan</Link>}
+          {roadmapReturn && !sessionExpired && <Link className={secondary} to={roadmapReturn}>Return to roadmap</Link>}
           {(view.kind !== 'setup' || (assessmentId && !busy)) && !sessionExpired && (
             <button className={secondary} disabled={busy !== null} onClick={() => {
               if (onNewAssessment) {
@@ -230,20 +236,7 @@ function QuizPage({ assessmentId, practiceTopic, workflowId, onNewAssessment }: 
                     <input className={field} value={topic} onChange={event => setTopic(event.target.value)}
                       placeholder="e.g. Photosynthesis" maxLength={300} required />
                   </label>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <label className="font-label-md font-semibold">
-                      Difficulty
-                      <select className={field} value={difficulty} onChange={event => setDifficulty(event.target.value as AssessmentDifficulty)}>
-                        {assessmentDifficulties.map(level => <option key={level} value={level}>{level[0].toUpperCase() + level.slice(1)}</option>)}
-                      </select>
-                    </label>
-                    <label className="font-label-md font-semibold">
-                      Question count
-                      <select className={field} value={questionCount} onChange={event => setQuestionCount(Number(event.target.value) as AssessmentQuestionCount)}>
-                        {assessmentQuestionCounts.map(count => <option key={count} value={count}>{count}</option>)}
-                      </select>
-                    </label>
-                  </div>
+                  <AssessmentOptions difficulty={difficulty} count={questionCount} onDifficulty={setDifficulty} onCount={setQuestionCount} />
                   <button type="submit" className={primary} disabled={!topic.trim()}>
                     <span aria-hidden="true" className="material-symbols-outlined text-[18px]">quiz</span>
                     Generate Assessment

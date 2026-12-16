@@ -116,7 +116,7 @@ async function connectBrowser(browserDir) {
   };
 }
 
-test('student dashboard, profile and planner work in Chromium against the isolated FastAPI app', { timeout: 180000 }, async () => {
+test('student dashboard, courses and planner work in Chromium against the isolated FastAPI app', { timeout: 270000 }, async () => {
   assert.ok(chrome && existsSync(chrome), 'Set LEARNSPHERE_TEST_BROWSER to a Chromium executable.');
   const databaseDir = mkdtempSync(join(backend, '.phase4-browser-db-'));
   const browserRoot = join(frontend, 'node_modules');
@@ -134,7 +134,7 @@ test('student dashboard, profile and planner work in Chromium against the isolat
     const port = await until('FastAPI fixture', () => {
       if (python.exitCode !== null) throw new Error(`FastAPI fixture stopped: ${backendErrors}`);
       return startup.match(/FIXTURE_PORT=(\d+)/)?.[1];
-    }, 60000).catch(error => {
+    }, 90000).catch(error => {
       throw new Error(`${error.message}${backendErrors ? `\n${backendErrors}` : ''}`, { cause: error });
     });
     const origin = `http://${host}:${frontendPort}`;
@@ -156,9 +156,17 @@ test('student dashboard, profile and planner work in Chromium against the isolat
     const goto = path => page.send('Page.navigate', { url: origin + path });
     const includes = text => evaluate(`document.body?.innerText.includes(${JSON.stringify(text)}) ?? false`);
     const visible = text => until(text, () => includes(text));
-    const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-    const clickButton = text => evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(text)}).click()`);
+    const click = async selector => {
+      await until(selector, () => evaluate(`!!document.querySelector(${JSON.stringify(selector)})`));
+      await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    };
+    const clickButton = async text => {
+      const button = `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === ${JSON.stringify(text)} && !button.disabled)`;
+      await until(text, () => evaluate(`!!(${button})`));
+      await evaluate(`(${button}).click()`);
+    };
     const fill = async (selector, value) => {
+      await until(selector, () => evaluate(`!!document.querySelector(${JSON.stringify(selector)})`));
       await evaluate(`(() => { const element = document.querySelector(${JSON.stringify(selector)}); element.focus(); element.select(); })()`);
       await page.send('Input.insertText', { text: value });
     };
@@ -348,6 +356,212 @@ test('student dashboard, profile and planner work in Chromium against the isolat
       await dailyQuizApi.cancel(${JSON.stringify(fixtures.challenge)});
     })()`);
     await click('aside a[href="/learning"]');
+    await visible('Start your first course');
+    await click('header a[href="/learning/new"]');
+    await visible('New course');
+    const courseFields = title => ({
+      '[name="title"]': title,
+      '[name="subject"]': 'Python',
+      '[name="current_knowledge_level"]': 'Beginner',
+      '[name="target_knowledge_level"]': 'Intermediate',
+      '[name="learning_objective"]': 'Automate weekly reporting',
+    });
+    await evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      const failures = [429, 502, 409];
+      window.courseKeys = [];
+      window.fetch = async (url, options) => {
+        if (String(url).endsWith('/courses') && options.method === 'POST') {
+          window.courseKeys.push(options.headers.get('Idempotency-Key'));
+          if (failures.length) return new Response(JSON.stringify({ detail: 'Course generation is already in progress.' }), { status: failures.shift() });
+          if (window.courseKeys.length === 4) {
+            await original(url, options);
+            await new Promise(resolve => { window.releaseCourseResponse = resolve; });
+            throw new TypeError('Fixture connection lost after commit');
+          }
+        }
+        return original(url, options);
+      };
+    })()`);
+    await form(courseFields('Python reporting course'));
+    await visible('Too many requests. Wait a moment and try again.');
+    await clickButton('Retry generation');
+    await visible('A valid roadmap could not be generated.');
+    await clickButton('Retry generation');
+    await visible('Course generation is already in progress.');
+    await evaluate(`(() => {
+      const button = document.querySelector('button[type="submit"]');
+      button.click();
+      button.click();
+    })()`);
+    await visible('Building your curriculum');
+    await until('committed course response', () => evaluate('typeof window.releaseCourseResponse === "function"'));
+    assert.equal(await evaluate('window.courseKeys.length'), 4);
+    await evaluate('window.releaseCourseResponse()');
+    await visible('The connection was interrupted.');
+    await clickButton('Retry generation');
+    await visible('Python reporting course');
+    await until('roadmap nodes', () => evaluate('!!document.querySelector("[data-topic-id=loops]")'));
+    assert.equal(await evaluate('new Set(window.courseKeys).size'), 1);
+    const coursePath = await evaluate('location.pathname');
+    assert.match(coursePath, /^\/learning\/courses\/[a-f0-9-]{36}$/);
+    await until('React Flow connections', () => evaluate(`document.querySelectorAll('.react-flow path[data-kind="prerequisite"]').length === 3
+      && document.querySelectorAll('.react-flow path[data-kind="hierarchy"]').length === 5`));
+    assert.ok(await evaluate(`document.querySelector('.react-flow path[data-kind="prerequisite"]').hasAttribute('marker-end')`));
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.react-flow path[data-kind="hierarchy"]')).strokeDasharray`), '5px, 6px');
+    assert.equal(await evaluate('document.querySelectorAll(".react-flow__node.draggable, .react-flow__edgeupdater").length'), 0);
+    assert.ok(await evaluate('!!document.querySelector(".react-flow__minimap")'));
+    const graphBackground = () => evaluate('getComputedStyle(document.querySelector(".react-flow")).backgroundColor');
+    const initialBackground = await graphBackground();
+    await click('#themeToggleBtn');
+    await until('roadmap follows the selected theme', async () => (await graphBackground()) !== initialBackground);
+    await click('#themeToggleBtn');
+    await until('roadmap theme restored', async () => (await graphBackground()) === initialBackground);
+    const getTransform = () => evaluate('document.querySelector(".react-flow__viewport")?.style.transform');
+    const beforeZoom = await getTransform();
+    await click('button[aria-label="Zoom in"]');
+    await until('React Flow viewport zooms', async () => (await getTransform()) !== beforeZoom);
+    const afterZoom = await getTransform();
+    await clickButton('Fit to view');
+    await until('fit resets viewport', async () => (await getTransform()) !== afterZoom);
+    const pressEnter = async () => {
+      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    };
+    await evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Expand roadmap').focus()`);
+    await pressEnter();
+    await until('interactive expanded graph', () => evaluate('!!document.querySelector("dialog[open] .react-flow__minimap")'));
+    assert.equal(await evaluate('document.activeElement?.textContent'), 'Close expanded roadmap');
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await until('inline graph', () => evaluate('!!document.querySelector("[data-topic-id=values]")'));
+    assert.equal(await evaluate('document.activeElement?.textContent'), 'Expand roadmap');
+    await clickButton('Fit to view');
+    const nodePoint = await until('topic square receives pointer input', () => evaluate(`(() => {
+      const button = document.querySelector('[data-topic-id="loops"]');
+      const rect = button?.getBoundingClientRect();
+      if (!rect) return null;
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      return document.elementFromPoint(x, y)?.closest('button') === button ? { x, y } : null;
+    })()`));
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...nodePoint, button: 'left', buttons: 1, clickCount: 1 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...nodePoint, button: 'left', buttons: 0, clickCount: 1 });
+    await until('selected graph topic', () => evaluate(`document.querySelector('aside[aria-label="Topic details"] h2')?.textContent === 'Iteration'`));
+    await visible('Prerequisites');
+    assert.equal(await evaluate(`(() => {
+      document.querySelector('[data-topic-id="files"]').focus();
+      return document.activeElement?.dataset.topicId;
+    })()`), 'files');
+    await pressEnter();
+    await until('keyboard-selected graph topic', () => evaluate(`document.querySelector('aside[aria-label="Topic details"] h2')?.textContent === 'File parsing'`));
+    await clickButton('List view');
+    assert.equal(await evaluate(`!!document.querySelector('nav[aria-label="Roadmap topics"]')`), true);
+    const setCourseTopicStatus = async (name, status) => {
+      await evaluate(`[...document.querySelectorAll('nav[aria-label="Roadmap topics"] button')]
+        .find(button => button.firstElementChild.textContent === ${JSON.stringify(name)}).click()`);
+      await until(name, () => evaluate(`document.querySelector('aside[aria-label="Topic details"] h2')?.textContent === ${JSON.stringify(name)}`));
+      await evaluate(`(() => {
+        const select = document.querySelector('aside[aria-label="Topic details"] select');
+        select.value = ${JSON.stringify(status)};
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await visible('Topic progress saved.');
+    };
+    await setCourseTopicStatus('Values and types', 'completed');
+    await visible('1 of 3 required topics');
+    await clickButton('Graph view');
+    await until('graph after progress update', () => evaluate('!!document.querySelector(".react-flow__pane")'));
+    const beforePan = await getTransform();
+    const pane = await evaluate(`(() => {
+      const bounds = document.querySelector('.react-flow__pane').getBoundingClientRect();
+      return { x: bounds.left + 30, y: bounds.top + 30 };
+    })()`);
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...pane, button: 'left', buttons: 1, clickCount: 1 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pane.x + 65, y: pane.y + 30, buttons: 1 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pane.x + 65, y: pane.y + 30, button: 'left', buttons: 0, clickCount: 1 });
+    await until('React Flow viewport pans', async () => (await getTransform()) !== beforePan);
+    await page.send('Page.reload');
+    await until('course page reloaded', () => evaluate('typeof window.courseKeys === "undefined"'));
+    await visible('1 of 3 required topics');
+    await until('selected topic restored', () => evaluate(`document.querySelector('aside[aria-label="Topic details"] select')?.value === 'completed'`));
+    await until('completed node indicator', () => evaluate(`!!document.querySelector('.react-flow [data-topic-id="values"] [data-status="completed"]')`));
+    const topicPath = `${coursePath}/topics/values`;
+    await click(`a[href="${topicPath}"]`);
+    await visible('Insufficient evidence');
+    await clickButton('Generate lesson');
+    await visible('Variables store values.');
+    await visible('Code examples');
+    assert.equal(await evaluate('Boolean(document.getElementById("lesson-fixture-script")) || window.lessonExecuted === true'), false);
+    await goto(topicPath);
+    await visible('Variables store values.');
+    await click('a[href^="/tutor?course="]');
+    await visible('Values and types');
+    await fill('[aria-label="Ask the AI Tutor"]', 'Explain Python values in this topic.');
+    await click('button[aria-label="Send question"]');
+    await visible('A variable represents an unknown value.');
+    await click(`a[href="${coursePath}?topic=values"]`);
+    await click(`a[href="${topicPath}?action=assessment"]`);
+    await visible('Configure topic assessment');
+    assert.ok(await evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent === 'Generate topic assessment').disabled`));
+    await click('input[type="checkbox"]');
+    await clickButton('Generate topic assessment');
+    for (let number = 1; number <= 10; number++) {
+      await visible(`Question ${number} of 10`);
+      await click('input[type="radio"]');
+      if (number < 10) await click('nav[aria-label="Question navigation"] button:last-child');
+    }
+    await evaluate('window.confirm = () => true');
+    await clickButton('Submit Assessment');
+    await visible('Assessment results');
+    await click(`a[href="${coursePath}?topic=values"]`);
+    await click(`a[href="${topicPath}?action=assessment"]`);
+    await visible('Assessment mastery · Mastered');
+    await visible('10/10 correct (100%)');
+    await click(`a[href="${topicPath}?action=practice"]`);
+    await clickButton('Start Challenge');
+    await visible('Day 1 of 7');
+    await evaluate('window.confirm = () => true');
+    await clickButton('Cancel challenge');
+    await visible('Cancelled');
+    await click('aside a[href="/dashboard"]');
+    await visible('Course learning');
+    await visible('Recent topic activity');
+    await goto(`${coursePath}?topic=values`);
+    await clickButton('List view');
+    await setCourseTopicStatus('Iteration', 'completed');
+    await setCourseTopicStatus('File parsing', 'completed');
+    await visible('3 of 3 required topics');
+    await clickButton('Edit preferences');
+    await fill('[name="title"]', 'Python reporting course updated');
+    await clickButton('Save preferences');
+    await visible('Course preferences saved.');
+    await click('aside a[href="/learning"]');
+    await visible('Python reporting course updated');
+    await clickButton('Completed');
+    await visible('Python reporting course updated');
+    await clickButton('Archive');
+    await visible('Course archived.');
+    await clickButton('Archived');
+    await clickButton('Resume course');
+    await visible('Course resumed.');
+    await click('header a[href="/learning/new"]');
+    await until('course creation form', () => evaluate('!!document.querySelector("[name=learning_objective]")'));
+    await form(courseFields('Python analytics course'));
+    await visible('Python analytics course');
+    await visible('0 of 3 required topics');
+    await click('aside a[href="/learning"]');
+    await visible('Python analytics course');
+    await clickButton('Completed');
+    await visible('Python reporting course updated');
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await goto(coursePath);
+    await until('mobile course list', () => evaluate(`!!document.querySelector('nav[aria-label="Roadmap topics"]')`));
+    assert.equal(await evaluate('document.querySelector("main").scrollWidth <= document.querySelector("main").clientWidth'), true);
+    await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 980, deviceScaleFactor: 1, mobile: false });
+    await goto('/learning');
+    await visible('My Learning');
+    await click('header a[href="/learning/planner"]');
     await until('planner form', () => evaluate('!!document.querySelector("#planner-objective")'));
     assert.equal(await includes('Sample learning workspace'), false);
     await fill('#planner-objective', 'Help me learn molecular geometry');
@@ -423,6 +637,7 @@ test('student dashboard, profile and planner work in Chromium against the isolat
     await visible('Daily Quizzes');
     await visible('Day 1 of 7');
     await click('aside a[href="/learning"]');
+    await click('header a[href="/learning/planner"]');
     await until('new planner form', () => evaluate('!!document.querySelector("#planner-objective")'));
     await fill('#planner-objective', 'Review amino acids');
     await clickButton('Generate plan');
@@ -436,6 +651,14 @@ test('student dashboard, profile and planner work in Chromium against the isolat
     assert.equal(await includes('Avery Rivera'), false);
     assert.equal(await includes('Algebra notes chat'), false);
     assert.equal(await includes('Resumable learning plans'), false);
+    await goto(coursePath);
+    await visible('This course is unavailable for the signed-in account.');
+    assert.equal(await includes('Python reporting course updated'), false);
+    await goto(topicPath);
+    await visible('This topic could not be opened.');
+    assert.equal(await includes('Variables store values.'), false);
+    await goto('/learning/courses/invalid');
+    await visible('This course link is invalid.');
     await goto(planPath);
     await visible('This plan is unavailable for the signed-in account.');
     assert.equal(await includes('molecular geometry'), false);
@@ -454,6 +677,8 @@ test('student dashboard, profile and planner work in Chromium against the isolat
     await click('button[aria-label="Toggle mobile menu"]');
     assert.ok(await evaluate('!!document.querySelector("div.fixed.inset-y-0:not([inert]) aside")'));
     await click('div.fixed.inset-y-0:not([inert]) a[href="/learning"]');
+    await visible('Start your first course');
+    await click('header a[href="/learning/planner"]');
     await until('mobile planner form', () => evaluate('!!document.querySelector("#planner-objective")'));
     assert.equal(await evaluate('document.querySelector("main").scrollWidth <= document.querySelector("main").clientWidth'), true);
   } finally {

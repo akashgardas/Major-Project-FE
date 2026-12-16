@@ -4,6 +4,7 @@ import {
   dashboardPanel, sectionHeading,
 } from '../components/dashboard/DashboardSections';
 import { quickActions } from '../components/dashboard/dashboardLinks';
+import { DashboardCourses } from '../components/dashboard/DashboardCourses';
 import { useDashboardResource } from '../components/dashboard/useDashboardResource';
 import { ResumableWorkflows } from '../components/planner/ResumableWorkflows';
 import { useStudent } from '../contexts/authContext';
@@ -65,6 +66,7 @@ function StudentDashboard({ name, email }: { name: string; email: string }) {
       </nav>
 
       <ResumableWorkflows />
+      <DashboardCourses />
 
       <section aria-labelledby="learning-overview" className={dashboardPanel}>
         <h2 id="learning-overview" className={sectionHeading}>Learning overview</h2>
