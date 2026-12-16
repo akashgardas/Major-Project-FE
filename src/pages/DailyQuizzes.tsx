@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { queryTopicReference, roadmapTopicLink } from '../components/learning/topicLinks';
 import { ChallengeSetup } from '../components/dailyQuiz/ChallengeSetup';
 import { ChallengeDashboard } from '../components/dailyQuiz/ChallengeDashboard';
 import { DailyQuizAttempt, DailyQuizReview } from '../components/dailyQuiz/DailyQuizSession';
@@ -58,6 +59,7 @@ export default function DailyQuizzes() {
 
 function DailyQuizPage() {
   const [params, setParams] = useSearchParams();
+  const topicReference = queryTopicReference(params);
   const selectedId = params.get('challenge');
   const linkedQuiz = params.get('quiz');
   const openToday = params.get('today') === '1';
@@ -118,7 +120,12 @@ function DailyQuizPage() {
     setSession(null);
     setSetup(false);
     setActionError('');
-    setParams(id ? { challenge: id } : {});
+    const next = new URLSearchParams(id ? { challenge: id } : {});
+    if (topicReference) {
+      next.set('course', topicReference.courseId);
+      next.set('topicId', topicReference.topicId);
+    }
+    setParams(next);
   }
 
   async function act(label: string, operation: () => Promise<void>) {
@@ -178,6 +185,7 @@ function DailyQuizPage() {
     <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
       <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <h1 className="font-headline-xl text-3xl font-bold tracking-tight sm:text-4xl">Daily Quizzes</h1>
+        {topicReference && <Link className={secondary} to={roadmapTopicLink(topicReference)}>Return to roadmap</Link>}
         {!expired && !session && dashboard && (
           <div className="flex flex-wrap gap-2">
             {dashboard.active && challenge?.id !== dashboard.active.id && (

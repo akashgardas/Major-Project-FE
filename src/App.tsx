@@ -1,6 +1,6 @@
 
 import { lazy, Suspense, useSyncExternalStore } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useSearchParams } from 'react-router-dom';
 import { Landing } from './pages/Landing';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
@@ -16,6 +16,15 @@ import Tutor from "./pages/Tutor";
 
 const DailyQuizzes = lazy(() => import('./pages/DailyQuizzes'));
 const LearningPlanner = lazy(() => import('./pages/LearningPlanner').then(module => ({ default: module.LearningPlanner })));
+const MyLearning = lazy(() => import('./pages/MyLearning'));
+const NewCourse = lazy(() => import('./pages/NewCourse'));
+const CourseRoadmap = lazy(() => import('./pages/CourseRoadmap'));
+const TopicLearning = lazy(() => import('./pages/TopicLearning'));
+
+function LearningEntry() {
+  const [search] = useSearchParams();
+  return search.has('workflow') ? <LearningPlanner /> : <MyLearning />;
+}
 
 function App() {
   const session = useSyncExternalStore(api.subscribe, api.getSession);
@@ -32,7 +41,11 @@ function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/settings" element={<Settings />} />
-              <Route path="/learning" element={<Suspense fallback={<p role="status" className="p-6 text-text-secondary">Loading Learning Planner…</p>}><LearningPlanner /></Suspense>} />
+              <Route path="/learning" element={<Suspense fallback={<LearningLoading />}><LearningEntry /></Suspense>} />
+              <Route path="/learning/new" element={<Suspense fallback={<LearningLoading />}><NewCourse /></Suspense>} />
+              <Route path="/learning/planner" element={<Suspense fallback={<LearningLoading />}><LearningPlanner /></Suspense>} />
+              <Route path="/learning/courses/:courseId" element={<Suspense fallback={<LearningLoading />}><CourseRoadmap /></Suspense>} />
+              <Route path="/learning/courses/:courseId/topics/:topicId" element={<Suspense fallback={<LearningLoading />}><TopicLearning /></Suspense>} />
               <Route path="tutor" element={<Tutor />} />
               <Route path="/quiz" element={<Quiz />} />
               <Route path="/daily-quizzes" element={
@@ -46,6 +59,10 @@ function App() {
       </AuthContext.Provider>
     </ThemeProvider>
   );
+}
+
+function LearningLoading() {
+  return <p role="status" className="p-6 text-text-secondary">Loading learning workspace…</p>;
 }
 
 export default App;

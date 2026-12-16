@@ -4,13 +4,15 @@ import { challengeDurations, dailyQuestionCounts, defaultChallengeTimezone } fro
 import type { CreateChallenge } from '../../types/dailyQuiz';
 import { input, panel, primary } from './styles';
 
-export function ChallengeSetup({ busy, onCreate }: { busy: boolean; onCreate: (payload: CreateChallenge) => void }) {
+export function ChallengeSetup({ busy, onCreate, fixedTopic }: {
+  busy: boolean; onCreate: (payload: CreateChallenge) => void; fixedTopic?: string;
+}) {
   const [topic, setTopic] = useState('');
   const [duration, setDuration] = useState<CreateChallenge['duration_days']>(7);
   const [count, setCount] = useState<CreateChallenge['questions_per_day']>(3);
   const [difficulty, setDifficulty] = useState<CreateChallenge['difficulty']>('medium');
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || defaultChallengeTimezone;
-  const trimmedTopic = topic.trim();
+  const trimmedTopic = fixedTopic ?? topic.trim();
 
   return (
     <form className={`${panel} border-l-4 border-l-primary-navy`} onSubmit={event => {
@@ -21,7 +23,7 @@ export function ChallengeSetup({ busy, onCreate }: { busy: boolean; onCreate: (p
       <fieldset disabled={busy} className="space-y-5">
         <label className="block text-sm font-semibold">
           Educational topic
-          <input className={input} required maxLength={300} placeholder="e.g. Linear algebra" value={topic}
+          <input className={input} required maxLength={300} placeholder="e.g. Linear algebra" value={fixedTopic ?? topic} readOnly={Boolean(fixedTopic)}
             onChange={event => setTopic(event.target.value)} />
         </label>
         <div className="grid gap-4 sm:grid-cols-3">
