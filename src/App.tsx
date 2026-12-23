@@ -1,3 +1,4 @@
+import { LoadingState } from './components/ui/LoadingState';
 
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { BrowserRouter, Routes, Route, useSearchParams } from 'react-router-dom';
@@ -34,8 +35,8 @@ function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Landing />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/register" element={<Register />} />
+            <Route path="/login" element={<div className="original-auth-layout contents"><Login /></div>} />
+            <Route path="/register" element={<div className="original-auth-layout contents"><Register /></div>} />
 
             <Route element={<AppLayout />}>
               <Route path="/dashboard" element={<Dashboard />} />
@@ -49,7 +50,7 @@ function App() {
               <Route path="tutor" element={<Tutor />} />
               <Route path="/quiz" element={<Quiz />} />
               <Route path="/daily-quizzes" element={
-                <Suspense fallback={<p role="status" className="p-6 text-text-secondary">Loading Daily Quizzes…</p>}>
+                <Suspense fallback={<LoadingState variant="panel">Preparing daily practice</LoadingState>}>
                   <DailyQuizzes />
                 </Suspense>
               } />
@@ -62,7 +63,7 @@ function App() {
 }
 
 function LearningLoading() {
-  return <p role="status" className="p-6 text-text-secondary">Loading learning workspace…</p>;
+  return <LoadingState variant="panel">Opening your learning workspace</LoadingState>;
 }
 
 export default App;

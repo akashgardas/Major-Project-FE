@@ -1,3 +1,4 @@
+import { LoadingState } from '../ui/LoadingState';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { dailyQuizApi, hasApiStatus, notificationRefreshEvent } from '../../services/dailyQuizApi';
@@ -142,7 +143,7 @@ export function NotificationBell() {
             <p className="p-4 text-sm text-text-secondary">
               <Link to="/login" className="font-semibold text-copper hover:underline">Sign in</Link> to view notifications.
             </p>
-          ) : !page ? <p className="p-4 text-sm text-text-secondary" role="status">Loading notifications…</p>
+          ) : !page ? <div className="p-4"><LoadingState>Opening notifications</LoadingState></div>
             : page.error ? <div className="p-4">
               <p role="alert" className="mb-2 text-sm text-error">{page.error}</p>
               <button type="button" className={control} onClick={() => setVersion(value => value + 1)}>Retry</button>

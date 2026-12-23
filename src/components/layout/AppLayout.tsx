@@ -1,3 +1,4 @@
+import { LoadingState } from '../ui/LoadingState';
 import React, { useState } from 'react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/authContext';
@@ -15,7 +16,7 @@ export const AppLayout: React.FC = () => {
   }
   return (
     <main className="grid min-h-screen place-items-center bg-page-bg p-6 text-text-primary">
-      {status === 'loading' ? <p role="status">Loading your student profile…</p> : (
+      {status === 'loading' ? <LoadingState variant="brand">Preparing your workspace</LoadingState> : (
         <div className="w-full max-w-sm space-y-4 rounded-xl border border-border-subtle bg-surface-card p-6 shadow-sm">
           <p role="alert">Your student profile couldn’t be loaded.</p>
           <div className="flex flex-wrap items-center gap-4 text-sm font-semibold">
@@ -33,7 +34,7 @@ function StudentLayout() {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen w-full bg-page-bg text-text-primary overflow-hidden selection:bg-copper selection:text-white transition-colors duration-200">
+    <div className="flex h-dvh w-full bg-page-bg text-text-primary overflow-hidden selection:bg-copper selection:text-white transition-colors duration-200">
       
       {/* Desktop Sidebar */}
       <div className="hidden md:block h-full">
@@ -62,7 +63,7 @@ function StudentLayout() {
       <div className="flex flex-col flex-1 min-w-0 h-full overflow-hidden">
         <TopNavbar onMenuClick={() => setIsMobileSidebarOpen(true)} />
         
-        <main className="flex-1 overflow-y-auto">
+        <main className="workspace-main flex-1 overflow-y-auto">
           <Outlet />
         </main>
       </div>

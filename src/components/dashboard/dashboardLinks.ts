@@ -1,12 +1,12 @@
 import type { DashboardActivity } from '../../types/dashboard';
 
 export const quickActions = [
-  { title: 'AI Tutor', icon: 'psychiatry', to: '/tutor' },
-  { title: 'AI Assessment', icon: 'quiz', to: '/quiz' },
-  { title: 'Daily Quizzes', icon: 'event_available', to: '/daily-quizzes' },
-  { title: 'My Learning', icon: 'menu_book', to: '/learning' },
-  { title: 'Student Profile', icon: 'person', to: '/profile' },
-];
+  { title: 'AI Tutor', icon: 'tutor', to: '/tutor', description: 'Understand concepts and study materials.' },
+  { title: 'AI Assessment', icon: 'assessment', to: '/quiz', description: 'Check understanding of a topic.' },
+  { title: 'Daily Quizzes', icon: 'quiz', to: '/daily-quizzes', description: 'Build a regular practice habit.' },
+  { title: 'My Learning', icon: 'course', to: '/learning', description: 'Explore your courses and roadmaps.' },
+  { title: 'Learning Planner', icon: 'planner', to: '/learning/planner', description: 'Plan your next learning objective.' },
+] as const;
 
 export const activityLabels = {
   assessment_completed: { label: 'Assessment completed', icon: 'quiz' },

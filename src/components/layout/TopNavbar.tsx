@@ -9,7 +9,7 @@ interface TopNavbarProps {
 
 export const TopNavbar: React.FC<TopNavbarProps> = ({ onMenuClick }) => {
   return (
-    <header className="h-16 px-4 md:px-8 border-b border-border-subtle bg-surface-card flex items-center justify-between sticky top-0 z-40 transition-colors duration-200">
+    <header className="h-[72px] shrink-0 px-4 md:px-8 border-b border-border-subtle bg-surface-card flex items-center justify-between sticky top-0 z-40 transition-colors duration-200">
       
       <div className="flex items-center gap-4 flex-1">
         <button 

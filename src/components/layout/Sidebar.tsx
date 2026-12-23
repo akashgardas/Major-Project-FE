@@ -20,33 +20,33 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
   ];
 
   return (
-    <aside className="w-64 bg-surface-subtle dark:bg-page-bg border-r border-border-subtle flex flex-col justify-between h-full overflow-y-auto shrink-0 transition-colors duration-200">
+    <aside className="w-64 bg-surface-card dark:bg-page-bg border-r border-border-subtle flex flex-col justify-between h-full overflow-y-auto shrink-0 transition-colors duration-200">
       
       {/* Brand & Top Nav */}
       <div>
-        <div className="h-16 px-gutter flex items-center gap-space-xs mb-4">
+        <div className="h-[72px] px-gutter flex items-center gap-space-xs mb-4">
           <span className="w-8 h-8 rounded-lg bg-primary-navy flex items-center justify-center text-white shrink-0">
-            <span className="material-symbols-outlined text-[18px]">auto_stories</span>
+            <span className="material-symbols-outlined text-[20px]">auto_stories</span>
           </span>
           <span className="font-headline-sm text-[20px] text-text-primary font-bold tracking-tight shrink-0">LearnSphere</span>
-          <span className="ml-auto font-label-sm text-[10px] uppercase tracking-wider text-text-secondary bg-surface-card border border-border-subtle px-1.5 py-0.5 rounded">v2.8</span>
         </div>
 
-        <nav className="px-space-md space-y-1">
+        <nav className="px-space-md space-y-2">
+          <p className="px-3 pb-2 text-xs font-semibold text-text-secondary">Learning workspace</p>
           {topNavItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-lg font-label-md text-[13px] font-medium transition-all ${
+                `flex items-center gap-3 px-3 py-3 rounded-lg font-label-md text-[15px] font-medium transition-all ${
                   isActive
                     ? 'bg-primary-navy text-white shadow-sm'
                     : 'text-text-secondary hover:text-text-primary hover:bg-surface-card dark:hover:bg-surface-elevated'
                 }`
               }
             >
-              <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+              <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
               <span>{item.name}</span>
             </NavLink>
           ))}
@@ -72,20 +72,20 @@ export const Sidebar: React.FC<{ onNavigate?: () => void }> = ({ onNavigate }) =
               to={item.path}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2 rounded-lg font-label-md text-[13px] font-medium transition-all ${
+                `flex items-center gap-3 px-3 py-2 rounded-lg font-label-md text-[15px] font-medium transition-all ${
                   isActive
                     ? 'bg-primary-navy text-white shadow-sm'
                     : 'text-text-secondary hover:text-text-primary hover:bg-surface-card dark:hover:bg-surface-elevated'
                 }`
               }
             >
-              <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
+              <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
               <span>{item.name}</span>
             </NavLink>
           ))}
           <button type="button" onClick={() => { void api.logout().catch(() => {}); }}
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-label-md text-[13px] font-medium text-text-secondary transition-all hover:bg-surface-card hover:text-text-primary disabled:opacity-50 dark:hover:bg-surface-elevated">
-            <span aria-hidden="true" className="material-symbols-outlined text-[18px]">logout</span>
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-3 font-label-md text-[15px] font-medium text-text-secondary transition-all hover:bg-surface-card hover:text-text-primary disabled:opacity-50 dark:hover:bg-surface-elevated">
+            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">logout</span>
             <span>Log out</span>
           </button>
         </div>

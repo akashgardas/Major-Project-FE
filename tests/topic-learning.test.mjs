@@ -50,3 +50,25 @@ test('topic operation retry keys are reused only within the selected operation a
   assert.notEqual(await createCourseAttempt('student', storage, `assessment:${course}:loops`).keyFor(payload), first);
   assert.notEqual(await createCourseAttempt('student', storage, `practice:${course}:values`).keyFor(payload), first);
 });
+import { lessonSections, adjacentTopics, readingSection } from '../src/components/learning/lessonReading.ts';
+
+const lesson = { learning_objectives: ['Learn arrays'], explanation: ['Saved explanation'], practical_examples: [], code_examples: [], important_concepts: ['Indexing'], common_mistakes: [], summary: 'Summary text', revision_points: ['Review indexes'] };
+
+test('lesson navigation uses only actual populated saved sections', () => {
+  assert.deepEqual(lessonSections(lesson).map(item => item.id), ['learning-objectives','concept-explanation','important-concepts','summary','revision-points']);
+  assert.ok(lessonSections({...lesson, code_examples:[{code:'print(1)'}]}).some(item => item.id === 'code-examples'));
+});
+
+test('topic navigation uses saved order and excludes structural nodes', () => {
+  const roadmap = {nodes:[{id:'c',kind:'topic',order:4},{id:'root',kind:'stage',order:0},{id:'a',kind:'topic',order:1},{id:'b',kind:'topic',order:3}]};
+  assert.deepEqual(adjacentTopics(roadmap,'b'),{previous:roadmap.nodes[2],next:roadmap.nodes[0]});
+  assert.equal(adjacentTopics(roadmap,'a').previous,undefined);
+  assert.deepEqual(adjacentTopics(roadmap,'root'),{});
+});
+
+test('reading position follows the visible section without modifying saved data', () => {
+  const positions = [{id:'a',top:-20},{id:'b',top:70},{id:'c',top:800}];
+  assert.equal(readingSection(positions,100),'b');
+  assert.equal(readingSection(positions,-100),'a');
+  assert.equal(readingSection([],100),undefined);
+});

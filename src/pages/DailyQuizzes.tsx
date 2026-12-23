@@ -1,10 +1,16 @@
+import '../components/dailyQuiz/practice.css';
+import { PracticeBanner, PracticeMetrics, PracticeHistory } from '../components/dailyQuiz/PracticeCentre';
+import { suggestedTopics } from '../components/dailyQuiz/practiceData';
+import { dashboardApi } from '../services/dashboardApi';
+import { coursesApi } from '../services/api';
+import type { DashboardSummary } from '../types/dashboard';
+import { LoadingState, Skeleton } from '../components/ui/LoadingState';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { queryTopicReference, roadmapTopicLink } from '../components/learning/topicLinks';
 import { ChallengeSetup } from '../components/dailyQuiz/ChallengeSetup';
 import { ChallengeDashboard } from '../components/dailyQuiz/ChallengeDashboard';
 import { DailyQuizAttempt, DailyQuizReview } from '../components/dailyQuiz/DailyQuizSession';
-import { displayDate } from '../components/dailyQuiz/dates';
 import { panel, primary, secondary } from '../components/dailyQuiz/styles';
 import { dailyQuizApi, hasApiStatus, notificationRefreshEvent } from '../services/dailyQuizApi';
 import type { AssessmentAnswer } from '../types/assessment';
@@ -68,6 +74,8 @@ function DailyQuizPage() {
   const [remote, setRemote] = useState<DashboardRequest>();
   const dashboard = remote?.key === requestKey && 'data' in remote ? remote.data : null;
   const loadError = remote?.key === requestKey && 'error' in remote ? remote.error : '';
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [setup, setSetup] = useState(params.get('new') === '1');
   const [actionLabel, setActionLabel] = useState('');
@@ -79,6 +87,22 @@ function DailyQuizPage() {
   const loadedChallenge = challenge?.id;
   const activeChallenge = dashboard?.active?.id;
   const busy = actionLabel || (linkedPending && loadedChallenge ? 'Loading linked quiz…' : '');
+
+  useEffect(() => {
+    if (expired) return;
+    const controller = new AbortController();
+    void dashboardApi.summary(controller.signal).then(value => { if (!controller.signal.aborted) setSummary(value); }).catch(() => { if (!controller.signal.aborted) setSummary(null); });
+    return () => controller.abort();
+  }, [version, expired]);
+
+  useEffect(() => {
+    if (!dashboard || dashboard.active || expired) return;
+    const controller = new AbortController();
+    void Promise.allSettled([coursesApi.list(20, 0, controller.signal), dashboardApi.performance(controller.signal)]).then(([courses, performance]) => {
+      if (!controller.signal.aborted) setSuggestions(suggestedTopics(courses.status === "fulfilled" ? courses.value.map(course => course.subject) : [], performance.status === "fulfilled" ? performance.value.weak_subtopics.map(item => item.subtopic) : []));
+    });
+    return () => controller.abort();
+  }, [dashboard, expired]);
 
   useEffect(() => {
     if (expired) return;
@@ -150,7 +174,7 @@ function DailyQuizPage() {
 
   function attemptToday() {
     if (!challenge) return;
-    void act('Loading today’s quiz…', async () => {
+    void act('Preparing today’s quiz…', async () => {
       try {
         setSession(await loadTodayQuiz(challenge.id));
       } catch (error) {
@@ -182,9 +206,9 @@ function DailyQuizPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] p-4 sm:p-6 lg:p-8">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
-        <h1 className="font-headline-xl text-3xl font-bold tracking-tight sm:text-4xl">Daily Quizzes</h1>
+    <div className="daily-practice mx-auto max-w-[1400px] p-4 sm:p-7 lg:p-10">
+      <PracticeBanner summary={summary} active={dashboard?.active ?? null} selected={challenge ?? undefined} />
+      <div className="flex flex-wrap items-center justify-end gap-3">
         {topicReference && <Link className={secondary} to={roadmapTopicLink(topicReference)}>Return to roadmap</Link>}
         {!expired && !session && dashboard && (
           <div className="flex flex-wrap gap-2">
@@ -200,7 +224,7 @@ function DailyQuizPage() {
             <button type="button" className={secondary} disabled={!!busy} onClick={refresh}>Refresh</button>
           </div>
         )}
-      </header>
+      </div>
       {expired ? (
         <section className={panel}>
           <p role="alert" className="mb-4">Your session has expired. Sign in to access your daily quizzes.</p>
@@ -209,15 +233,16 @@ function DailyQuizPage() {
       ) : (
         <>
           {actionError && <p role="alert" className="mb-4 rounded-lg border border-error/30 bg-error-container p-3 text-error">{actionError}</p>}
-          {busy && <p role="status" className="mb-4 text-sm text-text-secondary">{busy}</p>}
-          <div className="grid items-start gap-6 xl:grid-cols-3">
-            <div className="min-w-0 space-y-5 xl:col-span-2">
+          {busy && <LoadingState variant="panel">{busy}</LoadingState>}
+          {dashboard && !session && <PracticeMetrics summary={summary} challenge={challenge ?? undefined} />}
+          <div className="practice-content">
+            <div className="min-w-0 space-y-6">
               {session?.kind === 'attempt' ? (
                 <DailyQuizAttempt key={session.quiz.id} quiz={session.quiz} busy={!!busy}
                   onBack={() => { setSession(null); setActionError(''); }}
                   onSubmit={answers => submit(session.quiz, answers)} />
               ) : session?.kind === 'review' ? (
-                <DailyQuizReview key={session.result.id} result={session.result} onBack={() => setSession(null)} />
+                <DailyQuizReview key={session.result.id} result={session.result} challenge={challenge ?? undefined} onBack={() => setSession(null)} />
               ) : loadError ? (
                 <section className={panel}>
                   <p role="alert" className="mb-3 text-error">{loadError}</p>
@@ -227,9 +252,9 @@ function DailyQuizPage() {
                   </div>
                 </section>
               ) : !dashboard ? (
-                <p role="status" className="text-text-secondary">Loading challenges…</p>
+                <Skeleton label="Loading daily challenges" cards={3} />
               ) : !challenge || (setup && !dashboard.active) ? (
-                <ChallengeSetup busy={!!busy} onCreate={payload => void act('Creating challenge…', async () => {
+                <ChallengeSetup suggestions={suggestedTopics(suggestions, dashboard.history.map(item => item.topic), ["Python programming", "Linear algebra", "Data science", "Academic writing"])} busy={!!busy} onCreate={payload => void act('Creating challenge…', async () => {
                   const created = await dailyQuizApi.create(payload);
                   window.dispatchEvent(new Event(notificationRefreshEvent));
                   showChallenge(created.id);
@@ -251,34 +276,14 @@ function DailyQuizPage() {
                   }} />
               )}
             </div>
-            {dashboard && (
-              <aside className={`${panel} min-w-0`}>
-                <h2 className="mb-3 font-headline-sm text-lg font-bold">Challenge history</h2>
-                {dashboard.history.length === 0 ? <p className="text-sm text-text-secondary">Your challenges will appear here.</p> : (
-                  <ul className="divide-y divide-border-subtle">
-                    {dashboard.history.map(item => (
-                      <li key={item.id} className="py-3">
-                        <p className="font-semibold wrap-break-word">{item.topic}</p>
-                        <p className="mb-1 text-sm text-text-secondary">
-                          {displayDate(item.starts_on)} · <span className="capitalize">{item.status}</span> · {item.completed_days}/{item.duration_days} quizzes
-                        </p>
-                        <button type="button" className="text-sm font-semibold text-copper hover:underline disabled:opacity-50"
-                          disabled={!!busy} onClick={() => showChallenge(item.id)}>
-                          {item.status === 'active' ? 'Open challenge' : 'View challenge & results'}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {dashboard.hasMore && <button type="button" className={`${secondary} mt-3`} disabled={!!busy}
-                  onClick={() => void act('Loading older challenges…', async () => {
+            {dashboard && !session && (
+              <PracticeHistory history={dashboard.history} selected={challenge?.id} busy={!!busy} hasMore={dashboard.hasMore} onSelect={showChallenge} onMore={() => void act('Loading older challenges…', async () => {
                     const items = await dailyQuizApi.challenges(historyPageSize + 1, dashboard.history.length);
                     setRemote(current => current?.key === requestKey && 'data' in current ? {
                       ...current,
                       data: { ...current.data, history: [...current.data.history, ...items.slice(0, historyPageSize)], hasMore: items.length > historyPageSize },
                     } : current);
-                  })}>Load older challenges</button>}
-              </aside>
+                  })} />
             )}
           </div>
         </>

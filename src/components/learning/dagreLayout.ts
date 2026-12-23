@@ -2,23 +2,31 @@ import { Graph, layout } from '@dagrejs/dagre';
 import type { EdgeLabel, GraphLabel, NodeLabel, Point } from '@dagrejs/dagre';
 import type { Roadmap } from '../../types/course';
 
-const nodeWidth = 292;
+const nodeWidth = 252;
 
 function titleHeight(title: string) {
-  // Reserve a line after 15 wide characters so wrapped labels fit without clipping.
+  // The card has 222px of usable title width. Estimate conservatively so even
+  // CJK text and long unbroken identifiers fit without measuring DOM nodes.
+  const availableWidth = 210;
   let lines = 1;
   let occupied = 0;
   for (const word of title.trim().split(/\s+/)) {
-    const length = Array.from(word).length;
-    if (!length) continue;
-    if (occupied && occupied + length + 1 > 15) {
+    const width = Array.from(word).reduce((sum, character) => {
+      if (/[ilI1.,:;!|]/.test(character)) return sum + 6;
+      if (/[MWmw]/.test(character)) return sum + 16;
+      if (/[A-Z0-9]/.test(character)) return sum + 13;
+      if (/[a-z]/.test(character)) return sum + 10;
+      return sum + 17;
+    }, 0);
+    if (!width) continue;
+    if (occupied && occupied + width + 5 > availableWidth) {
       lines++;
       occupied = 0;
     }
-    lines += Math.floor((length - 1) / 15);
-    occupied = occupied ? occupied + length + 1 : ((length - 1) % 15) + 1;
+    lines += Math.floor((width - 1) / availableWidth);
+    occupied = occupied ? occupied + width + 5 : ((width - 1) % availableWidth) + 1;
   }
-  return Math.max(88, 54 + lines * 22);
+  return Math.max(112, 90 + lines * 21);
 }
 
 function edgePath(points: Point[]) {
@@ -27,7 +35,7 @@ function edgePath(points: Point[]) {
 
 export function layoutRoadmap(roadmap: Roadmap) {
   const graph = new Graph<GraphLabel, NodeLabel, EdgeLabel>({ multigraph: true })
-    .setGraph({ rankdir: 'TB', nodesep: 52, ranksep: 70, edgesep: 22, marginx: 24, marginy: 24 });
+    .setGraph({ rankdir: 'TB', nodesep: 28, ranksep: 55, edgesep: 15, marginx: 20, marginy: 20 });
   const nodes = [...roadmap.nodes].sort((a, b) => a.order - b.order);
   for (const node of nodes) {
     graph.setNode(node.id, { width: nodeWidth, height: titleHeight(node.title) });

@@ -1,15 +1,17 @@
+import '../components/planner/planner.css';
+import { BookOpen, Route, ShieldCheck, ClipboardCheck } from 'lucide-react';
+import { PlanForm } from '../components/planner/PlanForm';
+import { LoadingState } from '../components/ui/LoadingState';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { primary, secondary, input } from '../components/dailyQuiz/styles';
+import { primary, secondary } from '../components/dailyQuiz/styles';
 import { ResumableWorkflows } from '../components/planner/ResumableWorkflows';
 import { WorkflowDetails } from '../components/planner/WorkflowDetails';
 import { useStudent } from '../contexts/authContext';
 import { plannerApi } from '../services/api';
 import { hasApiStatus, notificationRefreshEvent } from '../services/dailyQuizApi';
-import { isResumable, isWorkflowId, plannerLink, rememberWorkflow } from '../services/plannerLinks';
-import { workflowKinds } from '../types/planner';
-import type { ApprovalStepId, Workflow, WorkflowKind } from '../types/planner';
+import { isResumable, isWorkflowId, plannerAssessmentLink, plannerLink, rememberWorkflow } from '../services/plannerLinks';
+import type { ApprovalStepId, Workflow } from '../types/planner';
 
 type Operation = 'load' | 'create' | 'approve' | 'resume' | 'cancel';
 const pendingText: Record<Operation, string> = {
@@ -115,22 +117,13 @@ function PlannerWorkspace({ studentId, workflowId }: { studentId: string; workfl
   }
 
   return (
-    <div className="mx-auto max-w-[1050px] space-y-5 p-4 sm:p-6 lg:p-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-headline-xl text-3xl font-bold tracking-tight sm:text-4xl">Learning Planner</h1>
-          <p className="mt-2 text-sm text-text-secondary sm:text-base">Set a learning objective and follow the next steps at your pace.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link className={secondary} to="/learning">My Learning</Link>
-          {workflowId !== null && <Link className={secondary} to="/learning/planner">New plan</Link>}
-        </div>
-      </header>
+    <div className="planner-workspace mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
+      <header className="planner-banner" data-workflow={workflowId !== null}><div><h1>Learning Planner</h1><p>Build a personalized strategy, review your learning evidence and work through the next steps at your pace.</p><div className="planner-banner-actions"><Link to="/learning"><BookOpen size={17} />My Learning</Link>{workflowId !== null && <Link to="/learning/planner">New plan</Link>}</div></div><span className="planner-banner-art" aria-hidden="true"><Route size={70} strokeWidth={1.3} /><BookOpen size={32} strokeWidth={1.4} /></span></header>
       {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-error-container p-3 text-sm text-error">
         <p>{error}</p>
         {isWorkflowId(workflowId) && <button type="button" className={secondary} disabled={busy !== null} onClick={load}>Refresh plan</button>}
       </div>}
-      {busy && <p role="status" className="text-sm text-text-secondary">{pendingText[busy]}</p>}
+      {busy && <div className="planner-loading"><Route size={28} aria-hidden="true" /><LoadingState variant="panel">{pendingText[busy]}</LoadingState></div>}
 
       {workflowId === null && <>
         <PlanForm disabled={busy !== null} onCreate={(objective, workflow_type, topic) => void run('create', signal =>
@@ -138,15 +131,15 @@ function PlannerWorkspace({ studentId, workflowId }: { studentId: string; workfl
         <ResumableWorkflows />
       </>}
       {workflow && workflowId !== null && <>
-        <WorkflowDetails workflow={workflow} />
+        <WorkflowDetails workflow={workflow}>
         {isResumable(workflow.status) && (
-          <section aria-label="Workflow actions" className="space-y-3 rounded-xl border border-border-subtle bg-surface-card p-5">
-            {workflow.status === 'awaiting_approval' && <p className="text-sm text-text-secondary">Review the proposed action above. It requires your approval.</p>}
-            {workflow.status === 'awaiting_student' && <p className="text-sm text-text-secondary">Open the diagnostic above, submit your answers, then continue here.</p>}
+          <section aria-label="Workflow actions" className="planner-action-panel" data-status={workflow.status}>
+            {workflow.status === 'awaiting_approval' && <><h3><ShieldCheck size={22} />Your approval is required</h3><p>Review the proposed action before approving creation.</p>{workflow.plan.filter(step => step.status === 'awaiting_approval' && workflow.pending_approvals.includes(step.id) && step.permission === 'student_approval').map(step => step.id === 'generate_assessment' ? <div className="planner-approval-summary" key={step.id}><strong>{step.arguments.topic}</strong><p>{step.arguments.question_count} questions · {step.arguments.difficulty}</p></div> : step.id === 'create_daily_challenge' ? <div className="planner-approval-summary" key={step.id}><strong>{step.arguments.topic}</strong><p>{step.arguments.duration_days} days · {step.arguments.questions_per_day} questions/day · {step.arguments.difficulty}</p></div> : null)}</>}
+            {workflow.status === 'awaiting_student' && <><h3><ClipboardCheck size={22} />Your turn</h3><p>Open the diagnostic, submit your answers, then continue here.</p>{workflow.student_participation && <Link className={secondary} to={plannerAssessmentLink(workflow.student_participation.assessment_id, workflow.id)}>Open assessment</Link>}</>}
             {notice && <p role="status" className="text-sm text-text-secondary">{notice}</p>}
             <div className="flex flex-wrap gap-3">
               {workflow.status === 'awaiting_approval' && workflow.pending_approvals.flatMap(id =>
-                id === 'generate_assessment' || id === 'create_daily_challenge'
+                (id === 'generate_assessment' || id === 'create_daily_challenge') && workflow.plan.some(step => step.id === id && step.permission === 'student_approval' && step.status === 'awaiting_approval')
                   ? [<button key={id} type="button" className={primary} disabled={busy !== null} onClick={() => approve(id)}>{approvalLabels[id]}</button>]
                   : [],
               )}
@@ -161,43 +154,8 @@ function PlannerWorkspace({ studentId, workflowId }: { studentId: string; workfl
             </div>
           </section>
         )}
+        </WorkflowDetails>
       </>}
     </div>
-  );
-}
-
-function PlanForm({ disabled, onCreate }: {
-  disabled: boolean;
-  onCreate: (objective: string, kind: WorkflowKind, topic: string) => void;
-}) {
-  const [objective, setObjective] = useState('');
-  const [kind, setKind] = useState<WorkflowKind>('personalized_action_plan');
-  const [topic, setTopic] = useState('');
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!disabled && objective.trim()) onCreate(objective.trim(), kind, topic.trim());
-  }
-  return (
-    <form onSubmit={submit} className="rounded-xl border border-border-subtle bg-surface-card p-5 sm:p-6">
-      <fieldset disabled={disabled} className="space-y-4">
-        <label htmlFor="planner-objective" className="block font-semibold">Learning objective</label>
-        <textarea id="planner-objective" className={input} value={objective} onChange={e => setObjective(e.target.value)}
-          rows={3} maxLength={600} required placeholder="I want to get better at balancing chemical equations." />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm font-semibold">
-            Plan focus
-            <select value={kind} className={input} onChange={event => setKind(event.target.value as WorkflowKind)}>
-              {Object.entries(workflowKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-semibold">
-            Topic <span className="font-normal text-text-secondary">(optional)</span>
-            <input className={input} value={topic} maxLength={300} onChange={event => setTopic(event.target.value)} />
-          </label>
-        </div>
-        <button type="submit" className={primary} disabled={!objective.trim() || disabled}>Generate plan</button>
-      </fieldset>
-    </form>
   );
 }
