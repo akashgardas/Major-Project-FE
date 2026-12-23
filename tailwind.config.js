@@ -59,10 +59,10 @@ export default {
       },
       fontSize: {
         "label-sm": ["11px", { lineHeight: "15px", letterSpacing: "0.03em", fontWeight: "600" }],
-        "label-md": ["12px", { lineHeight: "16px", letterSpacing: "0.01em", fontWeight: "500" }],
+        "label-md": ["var(--label-md-size, 14px)", { lineHeight: "var(--label-md-leading, 20px)", letterSpacing: "0.01em", fontWeight: "500" }],
         "label-lg": ["14px", { lineHeight: "20px", letterSpacing: "0.01em", fontWeight: "600" }],
-        "body-sm": ["12px", { lineHeight: "18px", letterSpacing: "0.005em", fontWeight: "400" }],
-        "body-md": ["14px", { lineHeight: "22px", letterSpacing: "0em", fontWeight: "400" }],
+        "body-sm": ["var(--body-sm-size, 14px)", { lineHeight: "var(--body-sm-leading, 21px)", letterSpacing: "0.005em", fontWeight: "400" }],
+        "body-md": ["var(--body-md-size, 16px)", { lineHeight: "var(--body-md-leading, 25px)", letterSpacing: "0em", fontWeight: "400" }],
         "body-lg": ["16px", { lineHeight: "26px", letterSpacing: "0em", fontWeight: "400" }],
         "headline-sm": ["20px", { lineHeight: "28px", letterSpacing: "-0.01em", fontWeight: "700" }],
         "headline-md": ["24px", { lineHeight: "32px", letterSpacing: "-0.01em", fontWeight: "700" }],

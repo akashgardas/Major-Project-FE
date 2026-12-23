@@ -64,14 +64,14 @@ export function Profile() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-7 lg:p-10">
       <h1 className="font-headline-xl text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Student profile</h1>
-      <section aria-label="Account details" className="rounded-xl border border-border-subtle bg-surface-card p-5 shadow-sm sm:p-6">
+      <section aria-label="Account details" className="rounded-xl border border-border-subtle bg-surface-card p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-4">
-          <StudentAvatar name={student.name} className="size-12 text-lg" />
+          <StudentAvatar name={student.name} className="size-16 text-xl" />
           <h2 className="min-w-0 break-words font-headline-md text-xl font-bold text-text-primary">{student.name}</h2>
         </div>
-        <dl className="mt-5 grid gap-4 border-t border-border-subtle pt-4 sm:grid-cols-3">
+        <dl className="mt-5 grid gap-4 border-t border-border-subtle pt-4 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-sm font-semibold text-text-secondary">Email address</dt>
             <dd className="mt-1 break-all text-sm text-text-primary">{student.email}</dd>

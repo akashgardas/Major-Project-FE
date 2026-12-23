@@ -6,7 +6,7 @@ export const Navbar: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 w-full backdrop-blur-md transition-colors duration-200 border-b border-border-subtle bg-page-bg/90">
+    <header className="sticky top-0 z-50 w-full transition-colors duration-200 border-b border-border-subtle bg-page-bg">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         
         {/* Brand Logo / Wordmark */}
@@ -20,7 +20,6 @@ export const Navbar: React.FC = () => {
           </div>
           <div className="flex flex-col">
             <span className="text-xl font-bold tracking-tight text-text-primary">LearnSphere</span>
-            <span className="text-[10px] uppercase font-semibold tracking-wider -mt-1 text-soft-navy">Agentic Learning</span>
           </div>
         </Link>
 

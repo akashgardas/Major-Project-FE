@@ -1,134 +1,157 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Grid2X2, List, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { LoadingState, Skeleton } from '../components/ui/LoadingState';
 import { useDashboardResource } from '../components/dashboard/useDashboardResource';
 import { panel, primary, secondary } from '../components/dailyQuiz/styles';
-import { CourseProgress } from '../components/learning/CourseProgress';
-import { courseLink, courseView } from '../components/learning/courseView';
-import { courseError, useCourseAction } from '../components/learning/useCourseRequest';
+import { useStudent } from '../contexts/authContext';
 import { coursesApi } from '../services/api';
-import type { Course, CourseProgress as Progress } from '../types/course';
+import { courseError, useCourseAction } from '../components/learning/useCourseRequest';
+import { CourseForm } from '../components/learning/CourseForm';
+import { ContinueLearning, CreateCourseCard, ExploreSubjects, LibraryBanner, LibraryCourseCard, LibraryEmpty, LibraryOverview } from '../components/learning/CourseLibrary';
+import { allMasteryTargets, continueCourse, filterLibrary, libraryCounts, libraryViews, masteryKey, masteryTargets, remainingMasteryTargets, resolvedProgress, subjectSuggestions } from '../components/learning/library';
+import type { LibraryCourse, LibraryData, LibrarySort, LibraryView, MasteryMap } from '../components/learning/library';
+import type { Course, CoursePreferences } from '../types/course';
+import '../components/learning/courseLibrary.css';
 
-type Row = { course: Course; progress: Progress | null };
-const views = ['Active', 'Completed', 'Archived'] as const;
-type View = typeof views[number];
+async function listAllCourses(signal: AbortSignal) {
+  const courses = new Map<string, Course>();
+  for (let offset = 0; ; offset += 50) {
+    const page = await coursesApi.list(50, offset, signal);
+    signal.throwIfAborted();
+    page.forEach(course => courses.set(course.id, course));
+    if (page.length < 50) break;
+  }
+  return [...courses.values()];
+}
 
-async function loadCourses(signal: AbortSignal): Promise<{ rows: Row[] } | { error: string }> {
+async function loadCourses(signal: AbortSignal): Promise<LibraryData | { error: string }> {
   try {
-    const courses = new Map<string, Course>();
-    for (let offset = 0; ; offset += 50) {
-      const page = await coursesApi.list(50, offset, signal);
-      page.forEach(course => courses.set(course.id, course));
-      if (page.length < 50) break;
-    }
-    const rows: Row[] = [];
-    const published = [...courses.values()];
-    for (let index = 0; index < published.length; index += 6) {
-      const batch = published.slice(index, index + 6);
-      const values = await Promise.allSettled(batch.map(course => coursesApi.progress(course.id, signal)));
+    const [published, learning] = await Promise.allSettled([listAllCourses(signal), coursesApi.dashboardLearning(signal)]);
+    signal.throwIfAborted();
+    if (published.status === 'rejected') throw published.reason;
+    const rows: LibraryCourse[] = [];
+    for (let index = 0; index < published.value.length; index += 4) {
+      const batch = published.value.slice(index, index + 4);
+      const values = await Promise.all(batch.map(async course => {
+        const [progress, roadmap] = await Promise.allSettled([coursesApi.progress(course.id, signal), coursesApi.roadmap(course.id, signal)]);
+        return { course, progress: progress.status === 'fulfilled' ? progress.value : null, roadmap: roadmap.status === 'fulfilled' ? roadmap.value : null };
+      }));
       signal.throwIfAborted();
-      batch.forEach((course, position) => {
-        const result = values[position];
-        rows.push({ course, progress: result.status === 'fulfilled' ? result.value : null });
-      });
+      rows.push(...values);
     }
-    return { rows };
+    return { rows, learning: learning.status === 'fulfilled' ? learning.value : null };
   } catch (error) {
     return { error: courseError(error, 'Your courses could not be loaded.') };
   }
 }
 
-function CourseShelf({ initialRows, retry }: { initialRows: Row[]; retry: () => void }) {
-  const [rows, setRows] = useState(initialRows);
-  const [view, setView] = useState<View>(initialRows.some(row => courseView(row.course, row.progress) === 'Active')
-    ? 'Active' : initialRows.some(row => courseView(row.course, row.progress) === 'Completed') ? 'Completed' : 'Archived');
+function CourseShelf({ initial, retry }: { initial: LibraryData; retry: () => void }) {
+  const [rows, setRows] = useState(initial.rows);
+  const [view, setView] = useState<LibraryView>('All');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<LibrarySort>('recent');
+  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [notice, setNotice] = useState('');
+  const [editing, setEditing] = useState<Course | null>(null);
+  const [editAttempted, setEditAttempted] = useState(false);
+  const [mastery, setMastery] = useState<MasteryMap>({});
+  const [targets, setTargets] = useState(() => masteryTargets(initial.rows, initial.learning));
+  const [masteryLoading, setMasteryLoading] = useState(targets.length > 0);
+  const dialog = useRef<HTMLDialogElement>(null);
   const { busy, error, run } = useCourseAction<string>();
-  const visible = rows.filter(row => courseView(row.course, row.progress) === view);
+  const data = { rows, learning: initial.learning };
+  const counts = libraryCounts(rows);
+  const visible = filterLibrary(rows, view, search, sort, data.learning);
+  const recommended = continueCourse(rows, data.learning);
+  const knownMasteryTotal = allMasteryTargets(rows).length;
+
+  function checkRemainingMastery() {
+    if (masteryLoading) return;
+    const remaining = remainingMasteryTargets(rows, mastery);
+    if (!remaining.length) return;
+    setMasteryLoading(true);
+    setTargets(remaining);
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadMastery() {
+      for (let index = 0; index < targets.length; index += 4) {
+        const batch = targets.slice(index, index + 4);
+        const values = await Promise.allSettled(batch.map(({ courseId, topic }) => coursesApi.topicLearning(courseId, topic.id, controller.signal)));
+        if (controller.signal.aborted) return;
+        const available: MasteryMap = {};
+        values.forEach((value, position) => {
+          if (value.status === 'fulfilled') available[masteryKey(batch[position].courseId, batch[position].topic.id)] = value.value.mastery.status;
+        });
+        setMastery(previous => ({ ...previous, ...available }));
+      }
+      if (!controller.signal.aborted) setMasteryLoading(false);
+    }
+    void loadMastery();
+    return () => controller.abort();
+  }, [targets]);
+
+  useEffect(() => {
+    if (editing && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [editing]);
 
   const changeStatus = (course: Course) => void run(course.id, 'The course status could not be saved. Try again.', async signal => {
+    setNotice('');
     const updated = await (course.status === 'active' ? coursesApi.archive : coursesApi.resume)(course.id, signal);
     signal.throwIfAborted();
     setRows(previous => previous.map(row => row.course.id === updated.id ? { ...row, course: updated } : row));
     setNotice(updated.status === 'archived' ? 'Course archived.' : 'Course resumed.');
   });
 
-  return (
+  const savePreferences = (preferences: CoursePreferences) => {
+    if (!editing) return;
+    setEditAttempted(true);
+    setNotice('');
+    void run('edit', 'Course preferences could not be saved. Try again.', async signal => {
+      const updated = await coursesApi.update(editing.id, preferences, signal);
+      signal.throwIfAborted();
+      setRows(previous => previous.map(row => row.course.id === updated.id ? { ...row, course: updated } : row));
+      setNotice('Course preferences saved.');
+      dialog.current?.close();
+      setEditing(null);
+    });
+  };
+
+  return <>
+    <LibraryOverview data={data} mastery={mastery} masteryLoading={masteryLoading} masteryTotal={knownMasteryTotal} onCheckRemaining={checkRemainingMastery} />
+    {recommended && <ContinueLearning row={recommended} mastery={mastery} />}
     <section aria-label="Your courses" className="space-y-5">
-      <div role="group" aria-label="Course status views" className="flex w-full flex-wrap gap-1 border-b border-border-subtle">
-        {views.map(label => (
-          <button key={label} type="button" aria-pressed={view === label} onClick={() => { setView(label); setNotice(''); }}
-            className={`border-b-2 px-3 py-3 text-sm font-semibold sm:px-5 ${view === label
-              ? 'border-copper text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {notice && <p role="status" className="text-sm text-text-secondary">{notice}</p>}
-      {error && <p role="alert" className="rounded-lg bg-error-container p-3 text-sm text-error">{error}</p>}
-      {rows.some(row => !row.progress) && (
-        <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-text-secondary">
-          Some course progress could not be loaded. <button type="button" className={secondary} disabled={Boolean(busy)} onClick={retry}>Refresh courses</button>
-        </div>
-      )}
-      {!visible.length && <p className="rounded-xl border border-dashed border-border-subtle p-6 text-sm text-text-secondary">No {view.toLowerCase()} courses.</p>}
-      <div className="grid gap-4 xl:grid-cols-2">
-        {visible.map(({ course, progress }) => (
-          <article key={course.id} className={`${panel} flex min-w-0 flex-col gap-5`}>
-            <div>
-              <p className="break-words text-sm font-medium text-text-secondary">{course.subject}</p>
-              <h2 className="mt-1 break-words text-xl font-bold tracking-tight">
-                <Link className="hover:underline" to={courseLink(course.id)}>{course.title}</Link>
-              </h2>
-              <p className="mt-2 line-clamp-2 break-words text-sm text-text-secondary">{course.learning_objective}</p>
-            </div>
-            <CourseProgress progress={progress} />
-            <div className="mt-auto flex flex-wrap items-center gap-2">
-              <Link className={primary} to={courseLink(course.id) + (view === 'Active' ? '?continue=1' : '')}>
-                {view === 'Active' ? 'Continue learning' : 'View roadmap'}
-              </Link>
-              <button type="button" disabled={Boolean(busy)} className={secondary} onClick={() => changeStatus(course)}>
-                {course.status === 'active' ? 'Archive' : 'Resume course'}
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold tracking-tight">Your courses</h2><p className="mt-1 text-sm text-text-secondary">Browse and manage your saved learning roadmaps.</p></div><div role="group" aria-label="Course layout" className="library-layout-toggle"><button type="button" title="Grid view" aria-label="Grid view" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')}><Grid2X2 size={19} aria-hidden="true" /></button><button type="button" title="List view" aria-label="List view" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List size={20} aria-hidden="true" /></button></div></div>
+      <div className="library-filter-bar"><div role="group" aria-label="Course status views" className="library-tabs">{libraryViews.map(label => <button key={label} type="button" data-view={label} aria-pressed={view === label} onClick={() => { setView(label); setNotice(''); }}>{label}<span className="library-tab-count">{counts[label]}</span></button>)}</div><div className="library-search-sort"><label className="library-search"><Search size={18} aria-hidden="true" /><input aria-label="Search courses" value={search} placeholder="Search courses" onChange={event => setSearch(event.target.value)} /></label><select aria-label="Sort courses" value={sort} onChange={event => setSort(event.target.value as LibrarySort)}><option value="recent">Recent activity</option><option value="title">Course name</option><option value="progress">Progress</option></select></div></div>
+      {notice && <p role="status" className="rounded-lg bg-success-container p-3 text-sm text-success-text">{notice}</p>}
+      {error && !editing && <p role="alert" className="rounded-lg bg-error-container p-3 text-sm text-error-clr">{error}</p>}
+      {rows.some(row => !resolvedProgress(row) || !row.roadmap) && <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-text-secondary">Some course progress or previews are unavailable.<button type="button" className={secondary} disabled={Boolean(busy)} onClick={retry}>Refresh courses</button></div>}
+      {!visible.length ? <LibraryEmpty title={!rows.length && view === 'All' ? 'Start your first course' : search.trim() ? 'No matching courses' : `No ${view.toLowerCase()} courses`}>
+        <p className="max-w-md text-sm text-text-secondary">{search.trim() ? 'Try another course name or subject.' : view === 'Completed' ? 'Courses appear here when you complete all required topics.' : view === 'Archived' ? 'Archived courses remain available here when you want to resume.' : 'Choose a subject and a learning goal to build a personal roadmap.'}</p>
+        {search.trim() ? <button type="button" className={secondary} onClick={() => setSearch('')}>Clear search</button> : (view === 'All' || view === 'Active') && <Link to="/learning/new" className={primary}>Create a course</Link>}
+      </LibraryEmpty> : <div className="library-course-grid" data-layout={layout}>
+        {visible.map(row => <LibraryCourseCard key={row.course.id} row={row} mastery={mastery} busy={Boolean(busy)} onEdit={() => { setEditAttempted(false); setEditing(row.course); }} onStatus={() => changeStatus(row.course)} />)}
+        {!search.trim() && (view === 'All' || view === 'Active') && <CreateCourseCard />}
+      </div>}
     </section>
-  );
+    {editing && <dialog ref={dialog} className="library-edit-dialog" aria-labelledby="library-edit-title" onCancel={event => { if (busy) event.preventDefault(); }} onClose={() => setEditing(null)}><div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 id="library-edit-title" className="text-xl font-bold">Edit course preferences</h2><p className="mt-1 text-sm text-text-secondary">Your saved roadmap and topic progress remain available.</p></div><button type="button" className={secondary} disabled={Boolean(busy)} onClick={() => dialog.current?.close()}>Close</button></div>{editAttempted && error && <p role="alert" className="mb-3 rounded-lg bg-error-container p-3 text-sm text-error-clr">{error}</p>}<CourseForm initial={editing} busy={Boolean(busy)} submitLabel="Save preferences" onSubmit={savePreferences} /></dialog>}
+  </>;
 }
 
 export default function MyLearning() {
+  const student = useStudent();
   const { resource, retry } = useDashboardResource(loadCourses);
-
-  return (
-    <div className="mx-auto max-w-[1280px] space-y-7 p-4 sm:p-6 lg:p-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-headline-xl text-3xl font-bold tracking-tight sm:text-4xl">My Learning</h1>
-          <p className="mt-2 text-sm text-text-secondary sm:text-base">Explore your roadmaps and pick up where you left off.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="/learning/planner" className={secondary}>Learning Planner</Link>
-          <Link to="/learning/new" className={primary}>New course</Link>
-        </div>
-      </header>
-      {resource.status === 'loading' && <p role="status" className={panel}>Loading your courses…</p>}
-      {resource.status === 'error' && <LoadError error="Your courses could not be loaded." retry={retry} />}
-      {resource.status === 'ready' && ('rows' in resource.data ? (
-        resource.data.rows.length ? <CourseShelf initialRows={resource.data.rows} retry={retry} /> : (
-          <section className="rounded-2xl border border-dashed border-border-subtle bg-surface-subtle px-6 py-14 text-center">
-            <h2 className="text-xl font-bold">Start your first course</h2>
-            <p className="mx-auto mb-5 mt-2 max-w-md text-sm text-text-secondary">Choose a subject and a learning goal to build your first roadmap.</p>
-            <Link to="/learning/new" className={primary}>Create a course</Link>
-          </section>
-        )
-      ) : <LoadError error={resource.data.error} retry={retry} />)}
-    </div>
-  );
+  return <div className="learning-library mx-auto max-w-[1480px] space-y-8 p-4 sm:p-7 lg:p-10">
+    <LibraryBanner />
+    {resource.status === 'loading' && <><LoadingState>Preparing your learning library</LoadingState><Skeleton label="Loading course progress and saved roadmaps" cards={3} /></>}
+    {resource.status === 'error' && <LoadError error="Your courses could not be loaded." retry={retry} />}
+    {resource.status === 'ready' && ('rows' in resource.data ? <CourseShelf initial={resource.data} retry={retry} /> : <LoadError error={resource.data.error} retry={retry} />)}
+    <ExploreSubjects suggestions={subjectSuggestions(student)} />
+  </div>;
 }
 
 function LoadError({ error, retry }: { error: string; retry: () => void }) {
-  return <div role="alert" className={`${panel} flex flex-wrap items-center gap-3`}>
-    <p>{error}</p><button type="button" className={secondary} onClick={retry}>Try again</button>
-  </div>;
+  return <div role="alert" className={`${panel} flex flex-wrap items-center gap-3`}><p>{error}</p><button type="button" className={secondary} onClick={retry}>Try again</button></div>;
 }

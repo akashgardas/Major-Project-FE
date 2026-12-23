@@ -1,10 +1,11 @@
 import { useId } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { input, primary } from '../dailyQuiz/styles';
 import type { CoursePreferences } from '../../types/course';
 
 type Props = {
   initial?: CoursePreferences;
+  renderSetup?: (id: string) => ReactNode;
   busy: boolean;
   submitLabel: string;
   onSubmit: (preferences: CoursePreferences) => void;
@@ -28,7 +29,7 @@ function readNumber(form: FormData, name: string, limit: number) {
   return number;
 }
 
-export function CourseForm({ initial, busy, submitLabel, onSubmit }: Props) {
+export function CourseForm({ initial, renderSetup, busy, submitLabel, onSubmit }: Props) {
   const id = useId();
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -62,6 +63,13 @@ export function CourseForm({ initial, busy, submitLabel, onSubmit }: Props) {
     onSubmit(preferences);
   }
 
+  function clearValidation(event: FormEvent<HTMLFormElement>) {
+    const control = event.target;
+    if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) control.setCustomValidity('');
+  }
+
+  if (renderSetup) return <form onSubmit={submit} onInput={clearValidation}>{renderSetup(id)}</form>;
+
   const fields = [
     { name: 'subject', label: 'Subject', max: 160, placeholder: 'e.g. Data visualization' },
     { name: 'title', label: 'Course title', max: 160, placeholder: 'e.g. Build effective dashboards' },
@@ -74,10 +82,7 @@ export function CourseForm({ initial, busy, submitLabel, onSubmit }: Props) {
   ] as const;
 
   return (
-    <form onSubmit={submit} className="space-y-6" onInput={event => {
-      const control = event.target;
-      if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) control.setCustomValidity('');
-    }}>
+    <form onSubmit={submit} className="space-y-6" onInput={clearValidation}>
       <fieldset disabled={busy} className="grid gap-5 sm:grid-cols-2">
         {fields.map(field => (
           <label key={field.name} htmlFor={`${id}-${field.name}`} className="min-w-0 text-sm font-semibold">

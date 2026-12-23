@@ -115,3 +115,22 @@ test('workflow rendering uses ordered steps, saved results and terminal status',
     await server.close();
   }
 });
+import { objectiveSuggestions, workflowProgress, filterPlans, workflowDescriptions } from '../src/components/planner/plannerPresentation.ts';
+
+test('planner suggestions populate supported objectives without executing a workflow', () => {
+  const suggestions = objectiveSuggestions('Linear algebra', 'Eigenvalues');
+  assert.equal(suggestions.length, 4);
+  assert.equal(suggestions[1].topic, 'Eigenvalues');
+  assert.equal(suggestions[3].kind, 'recommend_daily_challenge');
+  assert.equal(objectiveSuggestions()[0].topic, '');
+  assert.equal(Object.keys(workflowDescriptions).length, 6);
+  assert.ok(suggestions.every(value => value.objective.length <= 600 && value.topic.length <= 300));
+});
+
+test('progress uses recorded steps and history filters actual records', () => {
+  const plan = { objective:'Review algebra', topic:'Algebra', status:'awaiting_approval', plan:[{status:'completed'},{status:'awaiting_approval'},{status:'planned'}] };
+  assert.deepEqual(workflowProgress(plan), { completed:1, total:3 });
+  assert.deepEqual(filterPlans([plan], ' ALGEBRA ', 'awaiting_approval'), [plan]);
+  assert.deepEqual(filterPlans([plan], 'algebra', 'completed'), []);
+  assert.deepEqual(workflowProgress({plan:[]}), {completed:0,total:0});
+});

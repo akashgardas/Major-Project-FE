@@ -1,0 +1,103 @@
+/* Dashboard-only academic workspace design. */
+.student-dashboard {
+  --dash-blue-bg: #e6eef3; --dash-blue: #385d75;
+  --dash-sage-bg: #e4eee5; --dash-sage: #365d45;
+  --dash-copper-bg: #f5eadc; --dash-copper: #85512c;
+  --dash-terracotta-bg: #f4e5df; --dash-terracotta: #914b35;
+  display: flex; flex-direction: column; gap: 25px; min-width: 0;
+  container-type: inline-size;
+}
+.dark .student-dashboard {
+  --dash-blue-bg: #263a4a; --dash-blue: #b0d0e5;
+  --dash-sage-bg: #233c32; --dash-sage: #abd4b7;
+  --dash-copper-bg: #403426; --dash-copper: #edc59b;
+  --dash-terracotta-bg: #432e2a; --dash-terracotta: #efb09d;
+}
+.student-dashboard [data-tone=blue], .student-dashboard [data-subject=programming], .student-dashboard [data-subject=web] { --dash-accent-bg: var(--dash-blue-bg); --dash-accent: var(--dash-blue); }
+.student-dashboard [data-tone=sage], .student-dashboard [data-subject=data], .student-dashboard [data-subject=science] { --dash-accent-bg: var(--dash-sage-bg); --dash-accent: var(--dash-sage); }
+.student-dashboard [data-tone=copper], .student-dashboard [data-subject=math], .student-dashboard [data-subject=general] { --dash-accent-bg: var(--dash-copper-bg); --dash-accent: var(--dash-copper); }
+.student-dashboard [data-tone=terracotta], .student-dashboard [data-subject=psychology], .student-dashboard [data-subject=database] { --dash-accent-bg: var(--dash-terracotta-bg); --dash-accent: var(--dash-terracotta); }
+.student-dashboard .dash-panel { padding: clamp(16px,2.2cqw,26px); border-radius: 16px; box-shadow: var(--surface-shadow); }
+.dash-welcome { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: clamp(20px,2.5cqw,25px) clamp(23px,3.6cqw,35px); background: #243b4a; color: #f9f5eb; border-bottom: 4px solid #b8734a; border-radius: 18px; }
+.dash-welcome h1 { font-size: clamp(25px,3cqw,34px); line-height: 1.2; }
+.dash-welcome-copy { color: #dce6eb; max-width: 600px; font-size: 16px; }
+.dash-welcome-action { display: inline-flex; align-items: center; justify-content: center; gap: 9px; border-radius: 10px; padding: 10px 18px; background: #e6c4a5; color: #243b4a; font-size: 15px; font-weight: 700; }
+.dash-welcome-action:hover { background: #f1d6bc; }
+.dash-welcome-art { width: 147px; height: 113px; flex-shrink: 0; display: grid; place-items: center; position: relative; }
+.dash-welcome-notes { position: absolute; top: 1px; right: 6px; width: 102px; height: 105px; border-radius: 9px; transform: rotate(8deg); background: #e9e7da; padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+.dash-welcome-notes span { width: 75%; height: 2px; background: #9ca6a7; }
+.dash-welcome-notes span:nth-child(2) { width: 92%; }
+.dash-welcome-book { position: relative; transform: rotate(-8deg); display: grid; place-items: center; width: 105px; height: 86px; border-radius: 14px; color: #f6e5d2; background: #3c5b6e; border: 1px solid #7891a0; }
+.dash-welcome-cap { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 49px; height: 49px; border-radius: 12px; background: #d8b08e; color: #243b4a; }
+.dash-icon { display: grid; place-items: center; flex-shrink: 0; width: 43px; height: 43px; border-radius: 11px; background: var(--dash-accent-bg,var(--dash-copper-bg)); color: var(--dash-accent,var(--dash-copper)); }
+.dash-metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.dash-metric { background: var(--color-surface-card); border: 1px solid var(--color-border-subtle); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dash-metric-value { margin-top: 4px; font-size: clamp(24px,2.8cqw,30px); line-height: 1.2; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dash-metric-unavailable { font-size: 16px; }
+.dash-course-overview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: var(--color-surface-subtle); border: 1px solid var(--color-border-subtle); border-radius: 10px; margin-top: 12px; padding: 11px 15px; font-size: 14px; }
+.dash-course-overview > svg { color: var(--color-copper); }
+.dash-course-overview a { margin-left: auto; }
+.dash-text-link { display: inline-flex; align-items: center; gap: 5px; color: var(--color-copper); text-decoration: none; }
+.dash-text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dash-main-grid, .dash-analytics-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 19px; align-items: start; }
+.dash-main-column { display: flex; flex-direction: column; min-width: 0; gap: 19px; }
+.dash-section-header { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 9px; margin-bottom: 16px; }
+.dash-section-header p { margin-top: 3px; }
+.dash-course-list { display: grid; gap: 12px; }
+.dash-course-preview { display: flex; align-items: flex-start; gap: 14px; min-width: 0; background: var(--color-page-bg); border: 1px solid var(--color-border-subtle); border-radius: 12px; padding: 15px; }
+.student-dashboard .library-subject-visual { position: relative; display: grid; flex-shrink: 0; place-items: center; align-self: flex-start; width: 65px; height: 65px; border-radius: 13px; background: var(--dash-accent-bg); color: var(--dash-accent); overflow: hidden; }
+.student-dashboard .library-subject-visual svg { position: relative; z-index: 1; width: 36px; height: 36px; }
+.student-dashboard .library-visual-line { position: absolute; width: 100%; height: 42%; border: 1px solid currentColor; opacity: .17; transform: rotate(-32deg); border-radius: 60%; }
+.student-dashboard .library-visual-point { position: absolute; width: 5px; height: 5px; top: 7px; right: 7px; background: currentColor; opacity: .45; border-radius: 50%; }
+.dash-course-preview progress { min-height: 8px; }
+.dash-extra-course { display: grid; gap: 8px; border: 1px solid var(--color-border-subtle); padding: 12px; border-radius: 10px; }
+.dash-create-course, .dash-challenge-empty { display: flex; align-items: flex-start; gap: 14px; background: var(--color-page-bg); border: 1px solid var(--color-border-subtle); padding: 20px; border-radius: 12px; }
+.dash-create-course .dash-icon, .dash-challenge-empty .dash-icon { width: 53px; height: 53px; }
+.dash-status { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; border-radius: 7px; background: var(--dash-accent-bg,var(--color-surface-subtle)); color: var(--dash-accent,var(--color-text-primary)); padding: 4px 8px; font-size: 12px; font-weight: 650; }
+.dash-task-list { display: grid; gap: 8px; }
+.dash-task { min-width: 0; display: flex; align-items: center; gap: 11px; border: 1px solid var(--color-border-subtle); padding: 11px; border-radius: 11px; background: var(--color-surface-card); color: var(--color-text-primary); }
+.dash-task:hover { border-color: var(--color-copper); background: var(--color-page-bg); }
+.dash-task .dash-icon { width: 38px; height: 38px; }
+.dash-resumable { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--color-border-subtle); }
+.dash-resumable h3 { margin-bottom: 9px; }
+.dash-section-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 14px; padding: 17px; background: var(--color-surface-subtle); border-radius: 12px; }
+.dash-challenge-progress { margin-block: 18px; padding: 13px; background: var(--color-page-bg); border-radius: 11px; }
+.dash-progress { height: 11px; overflow: hidden; background: var(--color-border-subtle); border-radius: 999px; }
+.dash-progress-fill { height: 100%; background: var(--color-copper); border-radius: inherit; transition: width 240ms ease; }
+.dash-challenge-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.dash-streak { display: flex; align-items: center; gap: 9px; }
+.dash-quick-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 11px; }
+.dash-quick-card { display: flex; flex-direction: column; gap: 7px; min-width: 0; background: var(--color-surface-card); border: 1px solid var(--color-border-subtle); padding: 15px; border-radius: 13px; transition: background 150ms,border-color 150ms; }
+.dash-quick-card:hover { border-color: var(--dash-accent); background: var(--color-page-bg); }
+.dash-quick-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.dash-quick-meta { margin-top: auto; border-top: 1px solid var(--color-border-subtle); padding-top: 7px; font-size: 12px; color: var(--color-text-secondary); }
+.dash-average { display: flex; align-items: center; gap: 11px; padding: 12px; background: var(--color-page-bg); border: 1px solid var(--color-border-subtle); border-radius: 11px; }
+.dash-score-list { display: grid; margin-top: 11px; }
+.dash-score-row { display: grid; gap: 7px; padding-block: 11px; min-width: 0; }
+.dash-score-row + .dash-score-row { border-top: 1px solid var(--color-border-subtle); }
+.dash-score-track { display: block; height: 8px; background: var(--color-surface-subtle); border-radius: 99px; overflow: hidden; }
+.dash-score-track > span { display: block; height: 100%; border-radius: inherit; background: var(--dash-accent,var(--color-copper)); transition: width 250ms ease; }
+.dash-daily-performance, .dash-weekly { margin-top: 21px; padding-top: 18px; border-top: 1px solid var(--color-border-subtle); }
+.dash-quiz-metrics { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 11px; }
+.dash-quiz-metrics > div { padding: 10px; min-width: 0; border-radius: 9px; background: var(--color-page-bg); }
+.dash-quiz-metrics dd { margin-top: 3px; overflow-wrap: anywhere; }
+.dash-week-chart { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px; margin-top: 14px; }
+.dash-week-chart li { display: grid; justify-items: center; gap: 5px; min-width: 0; font-size: 13px; }
+.dash-week-track { height: 64px; width: min(100%,28px); background: var(--color-surface-subtle); border-radius: 6px; overflow: hidden; display: flex; align-items: flex-end; }
+.dash-week-track > span { width: 100%; background: var(--dash-sage); border-radius: 5px 5px 0 0; }
+.dash-revision-list { display: grid; gap: 10px; margin-top: 14px; }
+.dash-revision-item { display: grid; gap: 7px; padding: 12px; background: var(--color-page-bg); border: 1px solid var(--color-border-subtle); border-radius: 10px; }
+.dash-timeline { display: grid; margin-top: 13px; }
+.dash-timeline-item { position: relative; padding-bottom: 13px; }
+.dash-timeline-item:not(:last-child)::before { position: absolute; content: ''; width: 1px; height: calc(100% - 35px); top: 36px; left: 18px; background: var(--color-border-subtle); }
+.dash-timeline-link { display: flex; align-items: flex-start; gap: 11px; min-width: 0; border-radius: 9px; }
+.dash-timeline-link .dash-icon { width: 37px; height: 37px; }
+.dash-timeline-link:hover .font-semibold { text-decoration: underline; }
+.dash-more { margin-top: 9px; }
+.dash-more summary { color: var(--color-copper); cursor: pointer; font-size: 14px; font-weight: 650; padding-block: 8px; }
+.dash-error-state { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; padding: 12px; background: var(--color-error-container); border-radius: 10px; color: var(--color-error); }
+@container (min-width: 600px) { .dash-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); } .dash-quick-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@container (min-width: 820px) { .dash-main-grid { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); } .dash-analytics-grid { grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); } }
+@container (min-width: 1050px) { .dash-metric { flex-direction: row; align-items: flex-start; } .dash-quick-grid { grid-template-columns: repeat(5,minmax(0,1fr)); } }
+@container (max-width: 480px) { .student-dashboard { gap: 18px; } .dash-welcome-art { display: none; } .dash-course-preview { flex-direction: column; } .student-dashboard .library-subject-visual { width: 48px; height: 48px; } .student-dashboard .library-subject-visual svg { width: 28px; height: 28px; } .dash-metric, .dash-quick-card { padding: 12px; } .dash-metric { gap: 8px; } .dash-metric .dash-icon { width: 34px; height: 34px; } .dash-metric .dash-icon svg { width: 20px; height: 20px; } .dash-course-overview a { margin-left: 0; } .dash-create-course, .dash-challenge-empty { padding: 13px; } .dash-quiz-metrics { grid-template-columns: minmax(0,1fr); } }
+@media (prefers-reduced-motion: reduce) { .dash-progress-fill, .dash-score-track > span, .dash-quick-card { transition: none; } }

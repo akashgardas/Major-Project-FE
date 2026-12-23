@@ -1,4 +1,9 @@
 import { useState } from 'react';
+import { Check, X, ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
+import { PracticeRing, PracticeInsights } from './PracticeCentre';
+import { SubjectVisual } from '../learning/CourseLibrary';
+import { subjectTheme } from '../learning/library';
+import { calendarCoverage, calendarStatus } from './practiceData';
 import { challengeDurations } from '../../types/dailyQuiz';
 import type { ChallengeDetail, CreateChallenge } from '../../types/dailyQuiz';
 import { addDays, daysBetween, displayDate, todayInZone } from './dates';
@@ -14,8 +19,8 @@ const legends = {
 };
 type DayStatus = keyof typeof legends;
 
-function Calendar({ challenge, today, busy, onReview }: {
-  challenge: ChallengeDetail; today: string; busy: boolean; onReview: (id: string) => void;
+function Calendar({ challenge, today, busy, onReview, onToday, canAttempt }: {
+  challenge: ChallengeDetail; today: string; busy: boolean; onReview: (id: string) => void; onToday: () => void; canAttempt: boolean;
 }) {
   const firstMonth = challenge.starts_on.slice(0, 7);
   const lastMonth = challenge.ends_on.slice(0, 7);
@@ -29,25 +34,7 @@ function Calendar({ challenge, today, busy, onReview }: {
     new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + amount, 1)).toISOString().slice(0, 7);
   const daysInMonth = daysBetween(first, `${shiftMonth(1)}-01`);
   const byDate = new Map(challenge.quizzes.map(quiz => [quiz.quiz_date, quiz]));
-  const intervals = challenge.scheduled_intervals;
-  const firstKnownDate = intervals[0]?.starts_on;
-  const knownDays = intervals.reduce((sum, interval) => sum + daysBetween(interval.starts_on, interval.ends_on) + 1, 0);
-  const hasUnknownHistory = knownDays < challenge.duration_days;
-  const spansGap = daysBetween(challenge.starts_on, challenge.ends_on) + 1 > challenge.duration_days;
-
-  function status(day: string): DayStatus {
-    const quiz = byDate.get(day);
-    if (quiz?.status === 'submitted') return 'Completed';
-    if (quiz?.status === 'missed') return 'Missed';
-    if (challenge.status === 'cancelled' && challenge.closed_on && day >= challenge.closed_on) return 'No record';
-    const scheduled = intervals.some(interval => day >= interval.starts_on && day <= interval.ends_on);
-    if (!scheduled) {
-      return hasUnknownHistory && (!firstKnownDate || day < firstKnownDate) ? 'No record' : 'Outside schedule';
-    }
-    if (challenge.status === 'active' && day === today) return 'Today';
-    if (day > today) return 'Upcoming';
-    return 'Missed';
-  }
+  const { hasUnknownHistory, spansGap } = calendarCoverage(challenge);
 
   return (
     <section className={panel} aria-label="Daily progress calendar">
@@ -62,12 +49,12 @@ function Calendar({ challenge, today, busy, onReview }: {
               onClick={() => setChosenMonth(shiftMonth(direction))}
               disabled={direction === -1 ? month <= firstMonth : month >= lastMonth}
               aria-label={direction === -1 ? 'Previous month' : 'Next month'}>
-              <span className="material-symbols-outlined" aria-hidden="true">{direction === -1 ? 'chevron_left' : 'chevron_right'}</span>
+              {direction === -1 ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
             </button>
           ))}
         </div>
       </div>
-      <ol className="grid grid-cols-7 gap-1.5 text-center sm:gap-2">
+      <ol className="grid grid-cols-7 gap-1 text-center sm:gap-2">
         {Array.from({ length: 7 }, (_, index) => (
           <li key={`weekday-${index}`} className="mb-1 text-xs text-text-secondary">
             {displayDate(addDays('2024-01-07', index), { weekday: 'short' })}
@@ -77,23 +64,25 @@ function Calendar({ challenge, today, busy, onReview }: {
         {Array.from({ length: daysInMonth }, (_, index) => {
           const day = addDays(first, index);
           if (day < challenge.starts_on || day > challenge.ends_on) return <li key={day} aria-hidden="true" />;
-          const state = status(day);
           const quiz = byDate.get(day);
+          const state = calendarStatus(challenge, day, today, quiz);
           const label = `${displayDate(day)}, ${state}`;
-          const marker = state === 'Missed' ? 'close' : state === 'Today' ? 'today' : null;
-          const className = `relative flex min-h-9 w-full flex-col items-center justify-center gap-px rounded-md border py-1 text-xs leading-none font-semibold sm:text-sm ${legends[state]}`;
+          const Marker = state === 'Missed' ? X : state === 'Today' ? CalendarDays : null;
+          const className = `practice-day relative flex min-h-11 w-full flex-col items-center justify-center gap-px rounded-lg border py-1 text-xs leading-none font-semibold sm:text-sm ${legends[state]}`;
           return (
-            <li key={day}>
+            <li key={day} title={label}>
               {quiz?.status === 'submitted' ? (
                 <button type="button" className={`${className} hover:underline disabled:opacity-50`} disabled={busy}
                   onClick={() => onReview(quiz.id)} aria-label={`${label}. Review results`} aria-current={day === today ? 'date' : undefined}>
                   {index + 1}
-                  <span aria-hidden="true" className="material-symbols-outlined text-[12px]">check</span>
+                  <Check size={14} aria-hidden="true" />
                 </button>
+              ) : state === "Today" && canAttempt ? (
+                <button type="button" className={className} disabled={busy} onClick={onToday} aria-current="date" aria-label={label + ". Open today's quiz"}>{index + 1}<CalendarDays size={14} /></button>
               ) : (
                 <time dateTime={day} aria-label={label} aria-current={day === today ? 'date' : undefined} className={className}>
                   {index + 1}
-                  {marker && <span aria-hidden="true" className="material-symbols-outlined text-[12px]">{marker}</span>}
+                  {Marker && <Marker size={12} aria-hidden="true" />}
                 </time>
               )}
             </li>
@@ -125,56 +114,24 @@ export function ChallengeDashboard({ challenge, hasOtherActive, busy, onToday, o
   const quiz = challenge.quizzes.find(item => item.quiz_date === today);
   const completedToday = quiz?.status === 'submitted';
   const canExtend = !hasOtherActive && challenge.status !== 'cancelled';
-  const canAttempt = active && today >= challenge.starts_on && today <= challenge.ends_on;
+  const canAttempt = active && today >= challenge.starts_on && today <= challenge.ends_on && (completedToday || calendarStatus(challenge, today, today, quiz) === 'Today') && quiz?.status !== 'closed';
   const currentDay = Math.max(1, Math.min(challenge.duration_days, challenge.duration_days - challenge.remaining_days + 1));
 
   return (
     <>
-      <section className={`${panel} border-l-4 border-l-primary-navy`}>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="font-headline-lg text-2xl font-bold wrap-break-word">{challenge.topic}</h2>
-            <p className="mt-1 text-sm text-text-secondary">
-              {active ? `Day ${currentDay} of ${challenge.duration_days} · ${challenge.remaining_days} remaining`
-                : <><span className="capitalize">{challenge.status}</span> · {challenge.duration_days} planned days</>}
-              {' · '}{challenge.questions_per_day} questions per day
-            </p>
-          </div>
-          {canAttempt && <button type="button" className={primary} disabled={busy}
-            onClick={() => completedToday ? onReview(quiz.id) : onToday()}>
-            {completedToday ? 'Review today’s results' : quiz ? 'Continue today’s quiz' : 'Start today’s quiz'}
-          </button>}
-        </div>
-        {active && challenge.remaining_days <= 2 && (
-          <p className="mt-4 rounded-lg border border-copper/40 bg-copper/5 p-3 text-sm">
-            {challenge.remaining_days === 2 ? 'Your challenge ends in two days.' : 'Today is the final day of your challenge.'}
-          </p>
-        )}
-        {active && <p className="mt-3 text-sm text-text-secondary">
-          {completedToday ? 'Today’s quiz is complete.' : canAttempt ? 'Today’s quiz is available.' : 'Refresh to check challenge availability.'}
-        </p>}
-        {!active && (
-          <p className="mt-3 text-sm text-text-secondary">
-            {challenge.completed_days} of {challenge.duration_days} scheduled quizzes completed
-            {challenge.closed_on && ` · Closed ${displayDate(challenge.closed_on)}`}
-          </p>
-        )}
-        <div className="mt-5">
-          <p className="mb-2 text-sm font-semibold">{challenge.progress_percent}% complete</p>
-          <div role="progressbar" aria-label="Challenge completion" aria-valuemin={0} aria-valuemax={100}
-            aria-valuenow={challenge.progress_percent} className="h-2 overflow-hidden rounded-full bg-surface-subtle">
-            <div className="h-full bg-copper" style={{ width: `${challenge.progress_percent}%` }} />
-          </div>
-        </div>
-        <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
-          <div><dt className="text-text-secondary">Current streak</dt><dd className="font-bold">{challenge.current_streak} days</dd></div>
-          <div><dt className="text-text-secondary">Longest streak</dt><dd className="font-bold">{challenge.longest_streak} days</dd></div>
-          <div><dt className="text-text-secondary">Overall accuracy</dt><dd className="font-bold">{challenge.accuracy === null ? '—' : `${challenge.accuracy}%`}</dd></div>
-        </dl>
+      <section className={panel + " practice-active"}>
+       <div className="practice-challenge-main"><div className="min-w-0"><div className="flex flex-wrap items-center gap-3"><SubjectVisual theme={subjectTheme(challenge.topic)} large /><span className="practice-status" data-status={challenge.status}>{challenge.status}</span></div>
+       <h2 className="font-headline-lg text-2xl font-bold wrap-break-word mt-4">{challenge.topic}</h2>
+       <p className="text-text-secondary mt-1">{active ? "Day " + currentDay + " of " + challenge.duration_days : challenge.duration_days + " planned days"} · {challenge.questions_per_day} questions per day</p>
+       <p className="mt-3 font-semibold">{active ? completedToday ? "Today's quiz is complete." : canAttempt ? "Today's quiz is available." : "Refresh to check challenge availability." : challenge.closed_on ? "Closed " + displayDate(challenge.closed_on) : "Challenge ended"}</p>
+       {canAttempt && <button type="button" className={primary + " mt-4"} disabled={busy} onClick={() => completedToday ? onReview(quiz.id) : onToday()}>{completedToday ? "Review today's results" : quiz ? "Continue today's quiz" : "Start today's quiz"}</button>}
+       </div><PracticeRing value={challenge.progress_percent} label={challenge.progress_percent + "% scheduled quizzes completed"} detail="completed" /></div>
+       <div className="practice-challenge-footer"><span><strong>{challenge.completed_days}/{challenge.duration_days}</strong> completed quizzes</span><span><strong>{challenge.remaining_days}</strong> remaining scheduled days</span><span><strong>{challenge.current_streak}</strong> day streak</span></div>
+       {active && challenge.remaining_days <= 2 && <p className="mt-4 rounded-lg border border-copper/40 bg-copper/5 p-3 text-sm">{challenge.remaining_days === 2 ? "Your challenge ends in two days." : "Today is the final day of your challenge."}</p>}
       </section>
-      <Calendar challenge={challenge} today={today} busy={busy} onReview={onReview} />
+      <div className="practice-two-column"><Calendar challenge={challenge} today={today} busy={busy} onReview={onReview} onToday={onToday} canAttempt={canAttempt} /><PracticeInsights challenge={challenge} busy={busy} onReview={onReview} /></div>
       {(canExtend || active) && (
-        <section className={`${panel} flex flex-wrap items-end justify-between gap-4`}>
+        <section className={panel}><h3 className="font-headline-sm text-xl font-bold mb-3">Challenge management</h3><div className="flex flex-wrap items-end justify-between gap-4">
           {canExtend && (
             <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
               event.preventDefault();
@@ -191,7 +148,7 @@ export function ChallengeDashboard({ challenge, hasOtherActive, busy, onToday, o
             </form>
           )}
           {active && <button type="button" className={`${secondary} text-error`} disabled={busy} onClick={onCancel}>Cancel challenge</button>}
-        </section>
+        </div></section>
       )}
     </>
   );

@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+import { CheckCircle2, Circle, Clock, ShieldCheck, ClipboardCheck, AlertCircle, MinusCircle, Route } from 'lucide-react';
+import { workflowProgress } from './plannerPresentation';
 import { Link } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -88,41 +91,47 @@ function StepResult({ step, workflowId }: { step: PlanStep; workflowId: string }
   }
 }
 
-export function WorkflowDetails({ workflow }: { workflow: Workflow }) {
+const stepIcons = { planned: Circle, running: Clock, awaiting_approval: ShieldCheck, awaiting_student: ClipboardCheck, completed: CheckCircle2, failed: AlertCircle, skipped: MinusCircle };
+
+export function WorkflowDetails({ workflow, children }: { workflow: Workflow; children?: ReactNode }) {
   const current = workflow.current_step;
+  const progress = workflowProgress(workflow);
   return (
-    <section className="space-y-5 rounded-xl border border-border-subtle bg-surface-card p-5 sm:p-6" aria-labelledby="plan-heading">
-      <header>
+    <section className="planner-execution" aria-labelledby="plan-heading">
+      <header className="planner-execution-header">
         <p className="text-sm font-semibold text-text-secondary">{workflowKinds[workflow.workflow_type]}</p>
         <h2 id="plan-heading" className="mt-1 wrap-break-word font-headline-lg text-2xl font-bold">{workflow.topic}</h2>
         <p className="mt-2 wrap-break-word text-sm text-text-secondary">{workflow.objective}</p>
-        <p role="status" className="mt-3 text-sm font-semibold">{workflowLabels[workflow.status]} · {workflow.completed_actions.length} {workflow.completed_actions.length === 1 ? 'step' : 'steps'} completed</p>
+        <div className="planner-execution-progress"><span role="status" className="workflow-status" data-status={workflow.status}>{workflowLabels[workflow.status]}</span><strong>{progress.completed} of {progress.total} steps completed</strong>{progress.total > 0 && <progress aria-label="Recorded workflow completion" value={progress.completed} max={progress.total} />}</div>
       </header>
       {workflow.errors.length > 0 && <ul role="alert" className="rounded-lg bg-error-container p-3 text-sm text-error">
         {workflow.errors.map((error, index) => <li key={index}>{error.message}</li>)}
       </ul>}
       {workflow.status === 'expired' && <p className="text-sm text-text-secondary">This plan has expired. Start a new plan to continue.</p>}
-      <ol aria-label="Workflow steps" className="divide-y divide-border-subtle border-y border-border-subtle">
-        {workflow.plan.map(step => (
-          <li key={step.id} aria-current={step.id === current ? 'step' : undefined} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-3 py-4">
-            <span aria-hidden="true" className={`mt-1.5 size-2.5 rounded-full border ${step.status === 'completed' || step.id === current ? 'border-copper bg-copper' : 'border-border-subtle'}`} />
+      <div className="planner-execution-grid" data-has-aside={Boolean(children) || workflow.recommendations.length > 0}><section className="planner-timeline"><h2><Route size={22} />Execution timeline</h2><ol aria-label="Workflow steps" className="workflow-steps">
+        {workflow.plan.map(step => {
+          const Icon = stepIcons[step.status];
+          return (
+          <li key={step.id} aria-current={step.id === current ? 'step' : undefined} className="planner-step" data-status={step.status}>
+            <span className="planner-step-icon" aria-hidden="true"><Icon size={21} /></span>
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h3 className="font-semibold">{toolLabels[step.id]}</h3>
-                <span className="text-sm text-text-secondary">{stepLabels[step.status]}{step.id === current && ' · Current step'}</span>
+                <span className="workflow-status text-sm" data-status={step.status}>{stepLabels[step.status]}{step.id === current && ' · Current step'}</span>
               </div>
               {(!step.result || step.id === 'generate_assessment') && <p className="text-sm text-text-secondary">{step.description}</p>}
-              <div className="space-y-2 wrap-break-word text-sm text-text-secondary"><StepResult step={step} workflowId={workflow.id} /></div>
+              {step.result && step.id === "generate_explanation" ? <details className="planner-result" open><summary>Learning explanation</summary><StepResult step={step} workflowId={workflow.id} /></details> : (step.result || step.status === "awaiting_approval") && <div className="planner-result"><StepResult step={step} workflowId={workflow.id} /></div>}
             </div>
           </li>
-        ))}
-      </ol>
-      {workflow.recommendations.length > 0 && <section aria-label="Recommendations">
+        );})}
+      </ol></section>
+      <aside className="planner-execution-aside">{children}
+      {workflow.recommendations.length > 0 && <section aria-label="Recommendations" className="planner-recommendations">
         <h3 className="font-semibold">Recommendations</h3>
         <ul className="mt-2 list-disc space-y-1 wrap-break-word pl-5 text-sm text-text-secondary">
           {workflow.recommendations.map((recommendation, index) => <li key={index}>{recommendation}</li>)}
         </ul>
-      </section>}
+      </section>}</aside></div>
     </section>
   );
 }

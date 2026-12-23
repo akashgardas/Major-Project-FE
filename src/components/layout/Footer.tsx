@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="border-t transition-colors duration-200 py-16 bg-page-bg border-border-subtle">
+    <footer className="border-t transition-colors duration-200 py-12 bg-surface-subtle border-border-subtle">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pb-12">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
           {/* Col 1: Brand Info */}
           <div className="col-span-2 space-y-4">
             <div className="flex items-center gap-2.5">
@@ -17,23 +17,23 @@ export const Footer: React.FC = () => {
               </div>
               <span className="text-lg font-bold tracking-tight text-text-primary">LearnSphere</span>
             </div>
-            <p className="text-xs leading-relaxed max-w-sm text-text-secondary">
+            <p className="text-sm leading-relaxed max-w-sm text-text-secondary">
               Study with AI Tutor, build a learning plan, and track your assessment and daily quiz results.
             </p>
           </div>
 
           {/* Col 2: Product */}
           <div className="space-y-3">
-            <h4 className="text-xs uppercase font-bold tracking-wider text-text-primary">Product</h4>
-            <ul className="space-y-2 text-xs text-text-secondary">
+            <h4 className="text-sm uppercase font-bold tracking-wider text-text-primary">Product</h4>
+            <ul className="space-y-2 text-sm text-text-secondary">
               <li><a href="#features" className="hover:underline">Features</a></li>
             </ul>
           </div>
 
           {/* Col 4: Account */}
           <div className="space-y-3">
-            <h4 className="text-xs uppercase font-bold tracking-wider text-text-primary">Account</h4>
-            <ul className="space-y-2 text-xs text-text-secondary">
+            <h4 className="text-sm uppercase font-bold tracking-wider text-text-primary">Account</h4>
+            <ul className="space-y-2 text-sm text-text-secondary">
               <li><Link to="/login" className="hover:underline">Log In</Link></li>
               <li><Link to="/register" className="hover:underline">Sign Up</Link></li>
             </ul>

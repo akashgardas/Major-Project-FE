@@ -2,33 +2,30 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Navbar } from '../components/layout/Navbar';
 import { Footer } from '../components/layout/Footer';
+import { LearningPreview } from '../components/ui/LearningPreview';
 
 export const Landing: React.FC = () => {
   return (
-    <div data-theme="forest" className="min-h-screen selection:bg-copper selection:text-white flex flex-col">
+    <div className="min-h-screen selection:bg-copper selection:text-white flex flex-col">
       <Navbar />
 
       <main className="flex-1 flex flex-col">
         {/* ================= HERO SECTION ================= */}
         <section id="home" className="relative pt-12 pb-20 md:pt-20 md:pb-28 overflow-hidden transition-colors duration-200 bg-page-bg">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col items-center text-center space-y-8 max-w-3xl mx-auto">
-              
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase border transition-colors bg-surface-card border-border-subtle text-copper">
-                <span className="w-2 h-2 rounded-full bg-copper"></span>
-                Self-Paced Learning
-              </div>
+            <div className="grid items-center gap-12 lg:grid-cols-[1.1fr_1fr]">
+              <div className="space-y-7">
 
               <h1 className="text-4xl sm:text-5xl lg:text-[56px] leading-[1.12] font-serif-italic font-medium tracking-tight text-text-primary">
-                Learn with intention.<br/>
-                <span className="italic font-normal text-copper">Grow with direction.</span>
+                A learning workspace<br/>
+                <span className="italic font-normal text-copper">built around you.</span>
               </h1>
 
               <p className="text-lg sm:text-[19px] leading-relaxed font-normal text-text-secondary">
-                An adaptive learning platform that understands your goals, guides your learning journey, and helps you improve at your own pace.
+                Create personalized courses, explore interactive roadmaps, and build understanding with AI Tutor and adaptive practice.
               </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 pt-2 w-full">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-start gap-3.5 pt-2 w-full">
                 <Link to="/register" className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-lg text-[15px] font-semibold text-white shadow-sm transition-all duration-150 hover:brightness-105 active:scale-[0.99] bg-copper hover:bg-copper-hover">
                   <span>Start Learning</span>
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.2">
@@ -41,6 +38,8 @@ export const Landing: React.FC = () => {
                 </a>
               </div>
 
+              </div>
+              <LearningPreview />
             </div>
           </div>
         </section>
@@ -93,10 +92,9 @@ export const Landing: React.FC = () => {
         </section>
 
         {/* ================= FEATURES SECTION ================= */}
-        <section id="features" className="py-20 md:py-28 transition-colors bg-page-bg">
+        <section id="features" className="py-16 md:py-24 transition-colors bg-page-bg">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl text-left mb-16 space-y-3">
-              <span className="text-xs uppercase font-bold tracking-wider text-copper">Modular Architecture</span>
               <h2 className="text-3xl sm:text-4xl font-serif-italic font-medium tracking-tight text-text-primary">
                 Everything you need to learn better.
               </h2>
@@ -105,16 +103,16 @@ export const Landing: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 sm:gap-8">
               {[
                 { title: 'Learning Planner', icon: 'route', desc: 'Set a learning objective and review recommended next steps. Approve an assessment or challenge when you are ready.' },
-                { title: 'AI Tutor', icon: 'smart_toy', desc: 'Ask general learning questions and return to saved conversations.' },
+                { title: 'AI Tutor', icon: 'forum', desc: 'Ask general learning questions and return to saved conversations.' },
                 { title: 'AI Assessments', icon: 'quiz', desc: 'Choose an educational topic, difficulty and question count. Submit your answers to review scores and explanations.' },
                 { title: 'Daily Quizzes', icon: 'event_available', desc: 'Practise a topic over several days with difficulty based on recent results.' },
                 { title: 'Learn From Your Documents', icon: 'upload_file', desc: 'Upload study materials and ask questions with references to retrieved sources.' },
                 { title: 'Learning Dashboard', icon: 'insights', desc: 'Review recorded assessments, daily practice and recent activity.' },
               ].map((f, i) => (
-                <div key={i} className="p-7 rounded-xl border transition-all duration-200 flex flex-col justify-between hover:-translate-y-1 hover:shadow-md bg-surface-card border-border-subtle">
+                <div key={i} className="p-7 rounded-xl border transition-all duration-200 flex flex-col justify-between hover:border-copper/50 bg-surface-card border-border-subtle">
                   <div className="space-y-4">
                     <div className="w-10 h-10 rounded-lg flex items-center justify-center border bg-surface-subtle border-border-subtle text-copper">
                       <span className="material-symbols-outlined text-[20px]">{f.icon}</span>
@@ -132,7 +130,6 @@ export const Landing: React.FC = () => {
         <section id="get-started" className="py-20 md:py-28 transition-colors border-t bg-surface-card border-border-subtle">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             <div className="max-w-2xl mx-auto space-y-6">
-              <span className="text-xs uppercase font-bold tracking-wider text-copper">Begin Today</span>
               <h2 className="text-3xl sm:text-5xl font-serif-italic font-medium tracking-tight text-text-primary">
                 Your learning journey starts here.
               </h2>

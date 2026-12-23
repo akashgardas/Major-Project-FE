@@ -180,14 +180,14 @@ test('student dashboard, courses and planner work in Chromium against the isolat
       await visible('Create an account');
       assert.equal(await includes('SOC-2 TYPE II'), false);
       await form({ '#reg-name': name, '#reg-email': email, '#reg-password': password, '#reg-confirm-password': password });
-      await visible(`Welcome, ${name}`);
+      await visible(`, ${name.split(' ')[0]}`);
       await visible(email.toLowerCase());
     };
     const login = async (email, name) => {
       await goto('/login');
       await visible('Welcome back');
       await form({ '#emailInput': email, '#passwordInput': password });
-      await visible(`Welcome, ${name}`);
+      await visible(`, ${name.split(' ')[0]}`);
     };
     async function assertEmpty() {
       await visible('Not yet assessed');
@@ -195,7 +195,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
       await visible('Complete an assessment to see your scores');
       await visible('Your completed quizzes, assessments, uploads and Tutor conversations will appear here.');
       const values = await evaluate(`Array.from(document.querySelectorAll('[aria-labelledby="learning-overview"] dd'), x => x.textContent)`);
-      assert.deepEqual(values, ['0', 'Not yet assessed', '0', '0 days', '0', '0']);
+      assert.deepEqual(values, ['0', 'Not yet assessed', '0', '0 days']);
     }
 
     await goto('/');
@@ -206,7 +206,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     assert.equal(await includes('Coding Practice'), false);
 
     await login('legacy@example.edu', 'Legacy Student');
-    await click(`${dashboardLink}[href="/profile"]`);
+    await click('aside a[href="/profile"]');
     await visible('legacy-fixture');
     await visible('Account created');
     assert.equal(await evaluate('document.querySelector("time").dateTime'), '2020-04-02T00:00:00Z');
@@ -219,15 +219,15 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await click('main a[href="/profile"]');
     await visible('Full name');
     await goto('/dashboard');
-    await visible('Welcome, Avery Mason');
+    await visible(', Avery');
     for (const [href, heading] of [['/quiz', 'AI Assessment'], ['/daily-quizzes', 'Daily Quizzes'], ['/tutor', 'AI Tutor']]) {
       await click(`${dashboardLink}[href="${href}"]`);
       await until(href, () => evaluate(`location.pathname === ${JSON.stringify(href)}`));
       await visible(heading);
       await goto('/dashboard');
-      await visible('Welcome, Avery Mason');
+      await visible(', Avery');
     }
-    await click(`${dashboardLink}[href="/profile"]`);
+    await click('aside a[href="/profile"]');
     await visible('Full name');
     const nameInput = await evaluate(`[...document.querySelectorAll('label')].find(label => label.textContent === 'Full name').htmlFor`);
     await fill(`[id="${nameInput}"]`, 'Avery Rivera');
@@ -238,11 +238,11 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await click('button[aria-label="Account menu"]');
     await visible('avery@example.edu');
     await click('aside a[href="/dashboard"]');
-    await visible('Welcome, Avery Rivera');
+    await visible(', Avery');
     const previousPage = await evaluate('performance.timeOrigin');
     await page.send('Page.reload');
     await until('document reload', () => evaluate(`performance.timeOrigin > ${previousPage}`));
-    await visible('Welcome, Avery Rivera');
+    await visible(', Avery');
 
     const fixtures = await evaluate(`(async () => {
       const { api } = await import('/src/services/api.ts');
@@ -306,9 +306,10 @@ test('student dashboard, courses and planner work in Chromium against the isolat
       const selector = query.startsWith('href') ? `a[${query}]` : `a[href*="${query}"]`;
       await until(query, () => evaluate(`!!document.querySelector(${JSON.stringify(`[aria-labelledby="recent-activity"] ${selector}`)})`));
       await click(`[aria-labelledby="recent-activity"] ${selector}`);
+      if (query.startsWith('href')) await clickButton('Study Materials');
       await visible(heading);
       await goto('/dashboard');
-      await visible('Welcome, Avery Rivera');
+      await visible(', Avery');
     }
     await until('unread quiz notifications', () => evaluate('!!document.querySelector(\'button[aria-label*="unread"]\')'));
     await click('button[aria-label*="unread"]');
@@ -331,6 +332,9 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await click(`${dashboardLink}[href="/tutor"]`);
     await visible('AI-generated explanations without study documents.');
     await until('Tutor ready', () => evaluate('!document.querySelector("fieldset:has([name=tutor-mode])")?.disabled'));
+    await evaluate(`[...document.querySelectorAll('.tutor-activity')].find(button => button.textContent.includes('Explain a Concept')).click()`);
+    await until('prompt fills composer', () => evaluate(`document.querySelector('[aria-label="Ask the AI Tutor"]').value.includes("Explain")`));
+    assert.equal(await evaluate(`document.querySelectorAll('.tutor-message').length`), 0);
     await fill('[aria-label="Ask the AI Tutor"]', 'What is a variable?');
     await click('button[aria-label="Send question"]');
     await visible('A variable represents an unknown value.');
@@ -343,8 +347,8 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await goto(`/tutor?conversation=${general.id}`);
     await visible('A variable represents an unknown value.');
     assert.equal(await includes('AI-generated explanations without study documents.'), true);
-    await clickButton('New Chat');
-    await evaluate(`[...document.querySelectorAll('label')].find(label => label.textContent.trim() === 'Study materials chat').click()`);
+    await clickButton('New Conversation');
+    await click('input[name="tutor-mode"]:not(:checked)');
     await visible('Answers grounded in your selected study materials');
     await click('[aria-label="equations.txt"]');
     await fill('[aria-label="Ask the AI Tutor"]', 'Explain the study notes.');
@@ -394,7 +398,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
       button.click();
       button.click();
     })()`);
-    await visible('Building your curriculum');
+    await visible('Preparing your learning roadmap');
     await until('committed course response', () => evaluate('typeof window.releaseCourseResponse === "function"'));
     assert.equal(await evaluate('window.courseKeys.length'), 4);
     await evaluate('window.releaseCourseResponse()');
@@ -434,7 +438,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     assert.equal(await evaluate('document.activeElement?.textContent'), 'Close expanded roadmap');
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-    await until('inline graph', () => evaluate('!!document.querySelector("[data-topic-id=values]")'));
+    await until('inline graph', () => evaluate('!!document.querySelector("[data-topic-id=values]") && !document.querySelector("dialog[open]")'));
     assert.equal(await evaluate('document.activeElement?.textContent'), 'Expand roadmap');
     await clickButton('Fit to view');
     const nodePoint = await until('topic square receives pointer input', () => evaluate(`(() => {
@@ -459,7 +463,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     assert.equal(await evaluate(`!!document.querySelector('nav[aria-label="Roadmap topics"]')`), true);
     const setCourseTopicStatus = async (name, status) => {
       await evaluate(`[...document.querySelectorAll('nav[aria-label="Roadmap topics"] button')]
-        .find(button => button.firstElementChild.textContent === ${JSON.stringify(name)}).click()`);
+        .find(button => button.querySelector(".roadmap-list-title strong")?.textContent === ${JSON.stringify(name)}).click()`);
       await until(name, () => evaluate(`document.querySelector('aside[aria-label="Topic details"] h2')?.textContent === ${JSON.stringify(name)}`));
       await evaluate(`(() => {
         const select = document.querySelector('aside[aria-label="Topic details"] select');
@@ -511,12 +515,13 @@ test('student dashboard, courses and planner work in Chromium against the isolat
       await click('input[type="radio"]');
       if (number < 10) await click('nav[aria-label="Question navigation"] button:last-child');
     }
-    await evaluate('window.confirm = () => true');
     await clickButton('Submit Assessment');
+    await clickButton('Confirm submission');
     await visible('Assessment results');
     await click(`a[href="${coursePath}?topic=values"]`);
     await click(`a[href="${topicPath}?action=assessment"]`);
-    await visible('Assessment mastery · Mastered');
+    await visible('Assessment mastery');
+    await visible('Mastered');
     await visible('10/10 correct (100%)');
     await click(`a[href="${topicPath}?action=practice"]`);
     await clickButton('Start Challenge');
@@ -525,8 +530,8 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await clickButton('Cancel challenge');
     await visible('Cancelled');
     await click('aside a[href="/dashboard"]');
-    await visible('Course learning');
-    await visible('Recent topic activity');
+    await visible('Continue learning');
+    await visible('Recent learning activity');
     await goto(`${coursePath}?topic=values`);
     await clickButton('List view');
     await setCourseTopicStatus('Iteration', 'completed');
@@ -538,11 +543,12 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await visible('Course preferences saved.');
     await click('aside a[href="/learning"]');
     await visible('Python reporting course updated');
-    await clickButton('Completed');
+    await click('button[data-view="Completed"]');
     await visible('Python reporting course updated');
+    await click('summary[aria-label="Course actions for Python reporting course updated"]');
     await clickButton('Archive');
     await visible('Course archived.');
-    await clickButton('Archived');
+    await click('button[data-view="Archived"]');
     await clickButton('Resume course');
     await visible('Course resumed.');
     await click('header a[href="/learning/new"]');
@@ -552,7 +558,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await visible('0 of 3 required topics');
     await click('aside a[href="/learning"]');
     await visible('Python analytics course');
-    await clickButton('Completed');
+    await click('button[data-view="Completed"]');
     await visible('Python reporting course updated');
     await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await goto(coursePath);
@@ -611,7 +617,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await clickButton('Continue plan');
     await visible('Submit the diagnostic assessment before continuing this plan.');
     await click('aside a[href="/dashboard"]');
-    await visible('Resumable learning plans');
+    await visible('Recent learning plans');
     await until('validated resume link', () => evaluate(`!!document.querySelector('section[aria-label="Resumable learning plans"] a')`));
     await click('section[aria-label="Resumable learning plans"] a');
     await visible('Open diagnostic assessment');
@@ -622,8 +628,8 @@ test('student dashboard, courses and planner work in Chromium against the isolat
       await click('input[type="radio"]');
       if (number < 5) await click('nav[aria-label="Question navigation"] button:last-child');
     }
-    await evaluate('window.confirm = () => true');
     await clickButton('Submit Assessment');
+    await clickButton('Confirm submission');
     await visible('Assessment results');
     await click(`a[href="${planPath}"]`);
     await visible('Continue plan');
@@ -650,7 +656,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await assertEmpty();
     assert.equal(await includes('Avery Rivera'), false);
     assert.equal(await includes('Algebra notes chat'), false);
-    assert.equal(await includes('Resumable learning plans'), false);
+    assert.equal(await includes('Recent learning plans'), false);
     await goto(coursePath);
     await visible('This course is unavailable for the signed-in account.');
     assert.equal(await includes('Python reporting course updated'), false);
@@ -663,7 +669,7 @@ test('student dashboard, courses and planner work in Chromium against the isolat
     await visible('This plan is unavailable for the signed-in account.');
     assert.equal(await includes('molecular geometry'), false);
     await goto('/dashboard');
-    await visible('Welcome, Jordan Kim');
+    await visible(', Jordan');
     assert.equal(await evaluate(`(async () => {
       const { api } = await import('/src/services/api.ts');
       try { await api.getAssessmentResults(${JSON.stringify(fixtures.assessments[0])}); }
